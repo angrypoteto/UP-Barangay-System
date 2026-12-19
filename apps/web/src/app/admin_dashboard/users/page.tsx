@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -38,114 +40,93 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import { useRouter } from 'next/navigation';
 
-// Mock users data
-const mockUsers = [
-  {
-    id: 1,
-    name: 'Maria Santos',
-    email: 'maria.santos@email.com',
-    phone: '+63 917 123 4567',
-    district: 'Area 5',
-    address: '123 Acacia Lane',
-    role: 'resident',
-    status: 'verified',
+import { createClient } from '@/lib/supabase/client';
+
+// Shape the page renders. Filled from public.user_profiles (see loadUsers).
+type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  district: string;
+  address: string;
+  role: 'resident' | 'moderator' | 'administrator';
+  status: 'verified' | 'pending';
+  isActive: boolean;
+  joinedAt: string;
+  lastActive: string;
+  concernsCount: number;
+  suggestionsCount: number;
+};
+
+// Database role enum (USER / MODERATOR / ADMIN) <-> labels used on this page.
+const ROLE_FROM_DB: Record<string, AdminUser['role']> = {
+  USER: 'resident',
+  MODERATOR: 'moderator',
+  ADMIN: 'administrator',
+};
+const ROLE_TO_DB: Record<string, string> = {
+  resident: 'USER',
+  moderator: 'MODERATOR',
+  administrator: 'ADMIN',
+};
+
+type ProfileRow = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  contact_number: string | null;
+  address_area: string | null;
+  address_block: string | null;
+  address_unit: string | null;
+  role: string;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+async function loadUsers(): Promise<AdminUser[]> {
+  // The table's columns differ from the generated types in @barangay/shared,
+  // so this query is deliberately untyped.
+  const supabase = createClient() as any;
+
+  const [profilesRes, concernsRes, suggestionsRes] = await Promise.all([
+    supabase
+      .from('user_profiles')
+      .select('id, email, full_name, first_name, last_name, contact_number, address_area, address_block, address_unit, role, is_verified, created_at, updated_at')
+      .order('created_at', { ascending: false }),
+    supabase.from('concerns').select('submitter_id'),
+    supabase.from('suggestions').select('author_id'),
+  ]);
+
+  if (profilesRes.error) throw profilesRes.error;
+
+  const tally = (rows: Record<string, string>[] | null, key: string) => {
+    const counts = new Map<string, number>();
+    (rows ?? []).forEach((row) => counts.set(row[key], (counts.get(row[key]) ?? 0) + 1));
+    return counts;
+  };
+  const concernCounts = tally(concernsRes.data, 'submitter_id');
+  const suggestionCounts = tally(suggestionsRes.data, 'author_id');
+
+  return (profilesRes.data as ProfileRow[]).map((p) => ({
+    id: p.id,
+    name: p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email,
+    email: p.email,
+    phone: p.contact_number ?? '',
+    district: p.address_area ?? '',
+    address: [p.address_block, p.address_unit].filter(Boolean).join(', '),
+    role: ROLE_FROM_DB[p.role] ?? 'resident',
+    status: p.is_verified ? 'verified' : 'pending',
     isActive: true,
-    joinedAt: '2025-01-15T10:00:00',
-    lastActive: '2025-12-01T08:30:00',
-    concernsCount: 5,
-    suggestionsCount: 3,
-  },
-  {
-    id: 2,
-    name: 'Juan Dela Cruz',
-    email: 'juan.dc@email.com',
-    phone: '+63 918 234 5678',
-    district: 'Area 3',
-    address: '456 Mango Street',
-    role: 'resident',
-    status: 'verified',
-    isActive: true,
-    joinedAt: '2025-02-20T14:00:00',
-    lastActive: '2025-11-30T16:45:00',
-    concernsCount: 12,
-    suggestionsCount: 8,
-  },
-  {
-    id: 3,
-    name: 'Ana Reyes',
-    email: 'ana.r@email.com',
-    phone: '+63 919 345 6789',
-    district: 'Area 12',
-    address: '789 Sampaguita St',
-    role: 'resident',
-    status: 'pending',
-    isActive: true,
-    joinedAt: '2025-11-28T09:00:00',
-    lastActive: '2025-11-29T11:00:00',
-    concernsCount: 1,
-    suggestionsCount: 0,
-  },
-  {
-    id: 4,
-    name: 'Pedro Garcia',
-    email: 'pedro.g@email.com',
-    phone: '+63 920 456 7890',
-    district: 'Area 7',
-    address: '321 Narra Ave',
-    role: 'moderator',
-    status: 'verified',
-    isActive: true,
-    joinedAt: '2024-06-10T08:00:00',
-    lastActive: '2025-12-01T09:00:00',
-    concernsCount: 0,
-    suggestionsCount: 2,
-  },
-  {
-    id: 5,
-    name: 'Elena Cruz',
-    email: 'elena.c@email.com',
-    phone: '+63 921 567 8901',
-    district: 'Area 8',
-    address: '654 Bamboo Road',
-    role: 'resident',
-    status: 'verified',
-    isActive: false,
-    joinedAt: '2024-08-15T10:00:00',
-    lastActive: '2025-10-15T14:00:00',
-    concernsCount: 3,
-    suggestionsCount: 1,
-  },
-  {
-    id: 6,
-    name: 'Carlos Mendoza',
-    email: 'carlos.m@email.com',
-    phone: '+63 922 678 9012',
-    district: 'Area 1',
-    address: '987 Ipil Street',
-    role: 'resident',
-    status: 'pending',
-    isActive: true,
-    joinedAt: '2025-11-30T15:00:00',
-    lastActive: '2025-11-30T15:30:00',
-    concernsCount: 0,
-    suggestionsCount: 0,
-  },
-  {
-    id: 7,
-    name: 'Admin User',
-    email: 'admin@barangay.gov.ph',
-    phone: '+63 923 789 0123',
-    district: 'Area 1',
-    address: 'Barangay Hall',
-    role: 'administrator',
-    status: 'verified',
-    isActive: true,
-    joinedAt: '2024-01-01T00:00:00',
-    lastActive: '2025-12-01T09:30:00',
-    concernsCount: 0,
-    suggestionsCount: 0,
-  },
-];
+    joinedAt: p.created_at,
+    lastActive: p.updated_at,
+    concernsCount: concernCounts.get(p.id) ?? 0,
+    suggestionsCount: suggestionCounts.get(p.id) ?? 0,
+  }));
+}
 
 const getRoleColor = (role: string) => {
   switch (role) {
@@ -216,17 +197,37 @@ export default function AdminUsersPage() {
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedUser, setSelectedUser] = useState<typeof mockUsers[0] | null>(null);
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [verifyDialogOpen, setVerifyDialogOpen] = useState(false);
   const [newRole, setNewRole] = useState('');
-  const [users, setUsers] = useState(mockUsers);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    loadUsers()
+      .then((rows) => {
+        if (!cancelled) setUsers(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err?.message || 'Could not load users.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, user: typeof mockUsers[0]) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, user: AdminUser) => {
     event.stopPropagation();
     setMenuAnchorEl(event.currentTarget);
     setSelectedUser(user);
@@ -236,26 +237,33 @@ export default function AdminUsersPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleRoleChange = () => {
-    if (selectedUser && newRole) {
-      setUsers(prev =>
-        prev.map(u =>
-          u.id === selectedUser.id ? { ...u, role: newRole } : u
-        )
-      );
+  // Saves a change to the user's profile row, then updates the list on success.
+  const updateProfile = async (userId: string, changes: Record<string, unknown>, apply: (u: AdminUser) => AdminUser) => {
+    setActionError('');
+    const supabase = createClient() as any;
+    const { error } = await supabase.from('user_profiles').update(changes).eq('id', userId);
+    if (error) {
+      setActionError(error.message || 'Could not save the change.');
+      return;
+    }
+    setUsers(prev => prev.map(u => (u.id === userId ? apply(u) : u)));
+  };
+
+  const handleRoleChange = async () => {
+    if (selectedUser && newRole && ROLE_TO_DB[newRole]) {
+      await updateProfile(selectedUser.id, { role: ROLE_TO_DB[newRole] }, u => ({
+        ...u,
+        role: newRole as AdminUser['role'],
+      }));
     }
     setRoleDialogOpen(false);
     setNewRole('');
     handleMenuClose();
   };
 
-  const handleVerify = () => {
+  const handleVerify = async () => {
     if (selectedUser) {
-      setUsers(prev =>
-        prev.map(u =>
-          u.id === selectedUser.id ? { ...u, status: 'verified' } : u
-        )
-      );
+      await updateProfile(selectedUser.id, { is_verified: true }, u => ({ ...u, status: 'verified' }));
     }
     setVerifyDialogOpen(false);
     handleMenuClose();
@@ -441,7 +449,22 @@ export default function AdminUsersPage() {
 
       {/* Users List */}
       <Box>
-        {filteredUsers.length === 0 ? (
+        {actionError && (
+          <Box sx={{ p: 2 }}>
+            <Alert severity="error" onClose={() => setActionError('')}>
+              {actionError}
+            </Alert>
+          </Box>
+        )}
+        {loading ? (
+          <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : loadError ? (
+          <Box sx={{ p: 2 }}>
+            <Alert severity="error">Could not load users: {loadError}</Alert>
+          </Box>
+        ) : filteredUsers.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
               No users found
