@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -18,12 +18,14 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import FacebookIcon from '@mui/icons-material/Facebook';
 import Link from 'next/link';
 
-// Mock users for testing
-const MOCK_USERS = [
-  { username: 'user', password: 'user', role: 'resident', redirect: '/user_dashboard' },
-  { username: 'admin', password: 'admin', role: 'administrator', redirect: '/admin_dashboard' },
-  { username: 'mod', password: 'mod', role: 'moderator', redirect: '/moderator_dashboard' },
-];
+import { createClient } from '@/lib/supabase/client';
+
+// Roles as stored in the live user_profiles.role enum (USER, MODERATOR, ADMIN).
+const ROLE_REDIRECTS: Record<string, string> = {
+  USER: '/user_dashboard',
+  MODERATOR: '/moderator_dashboard',
+  ADMIN: '/admin_dashboard',
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,6 +36,13 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Every dashboard "Log out" button sends the user here, so opening the
+  // login page always ends any existing session.
+  useEffect(() => {
+    localStorage.removeItem('mockUser');
+    createClient().auth.signOut().catch(() => {});
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -46,27 +55,44 @@ export default function LoginPage() {
     setIsLoading(true);
     setError('');
     
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    
-    // Check mock credentials
-    const user = MOCK_USERS.find(
-      (u) => u.username === formData.email && u.password === formData.password
-    );
-    
-    if (user) {
-      // Store mock session in localStorage
+    try {
+      const supabase = createClient();
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+
+      if (signInError || !data.user) {
+        setError('Invalid email or password.');
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('role, full_name')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        setError('Your account has no profile yet. Please contact the barangay administrator.');
+        return;
+      }
+
+      // Kept for dashboard components that still read the display name from here.
       localStorage.setItem('mockUser', JSON.stringify({
-        username: user.username,
-        role: user.role,
-        name: user.username === 'user' ? 'Juan Dela Cruz' : user.username === 'admin' ? 'Admin User' : 'Moderator User',
+        username: data.user.email,
+        role: profile.role,
+        name: profile.full_name,
       }));
-      router.push(user.redirect);
-    } else {
-      setError('Invalid username or password. Try: user/user, admin/admin, or mod/mod');
+
+      router.push(ROLE_REDIRECTS[profile.role] ?? '/user_dashboard');
+      router.refresh();
+    } catch {
+      setError('Unable to sign in right now. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
   };
 
   return (
@@ -244,7 +270,7 @@ export default function LoginPage() {
                   display: 'block',
                 }}
               >
-                Username or Email
+                Email
               </Typography>
               <TextField
                 fullWidth

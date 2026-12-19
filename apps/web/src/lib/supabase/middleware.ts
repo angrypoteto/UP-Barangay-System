@@ -45,33 +45,56 @@ export async function updateSession(request: NextRequest) {
 
   // Protected routes configuration
   const protectedRoutes = ['/user_dashboard', '/admin_dashboard', '/moderator_dashboard', '/profile', '/concerns', '/suggestions', '/admin'];
-  const authRoutes = ['/login', '/register', '/forgot-password', '/reset-password'];
-  
-  const isProtectedRoute = protectedRoutes.some(route => 
-    request.nextUrl.pathname.startsWith(route)
-  );
-  const isAuthRoute = authRoutes.some(route => 
+
+  const isProtectedRoute = protectedRoutes.some(route =>
     request.nextUrl.pathname.startsWith(route)
   );
 
-  // TODO: Re-enable auth protection when Supabase auth is fully implemented
-  // For now, allow mock authentication via localStorage (checked client-side)
-  // Uncomment the block below to enforce Supabase auth:
-  /*
+  const redirectTo = (pathname: string) => {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname;
+    url.search = '';
+    const response = NextResponse.redirect(url);
+    // Carry over any refreshed auth cookies.
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  };
+
   if (!user && isProtectedRoute) {
-    // Redirect to login if trying to access protected route without auth
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
+    const response = redirectTo('/login');
+    const url = new URL(response.headers.get('location')!);
     url.searchParams.set('redirectTo', request.nextUrl.pathname);
-    return NextResponse.redirect(url);
+    response.headers.set('location', url.toString());
+    return response;
   }
-  */
 
-  if (user && isAuthRoute) {
-    // Redirect to dashboard if already logged in and trying to access auth routes
-    const url = request.nextUrl.clone();
-    url.pathname = '/user_dashboard';
-    return NextResponse.redirect(url);
+  if (user && isProtectedRoute) {
+    const { data: profile } = await supabase
+      .from('user_profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    const role = (profile as { role?: string } | null)?.role;
+    const homeForRole =
+      role === 'ADMIN' ? '/admin_dashboard'
+      : role === 'MODERATOR' ? '/moderator_dashboard'
+      : '/user_dashboard';
+
+    // Note: /login is deliberately NOT redirected for logged-in users. The
+    // dashboards' "Log out" buttons go to /login, which ends the session.
+
+    // Each dashboard is only for its own role.
+    const path = request.nextUrl.pathname;
+    const allowed =
+      (path.startsWith('/admin_dashboard') && role === 'ADMIN') ||
+      (path.startsWith('/moderator_dashboard') && role === 'MODERATOR') ||
+      (path.startsWith('/user_dashboard') && role === 'USER') ||
+      !/^\/(admin|moderator|user)_dashboard/.test(path);
+
+    if (!allowed) {
+      return redirectTo(homeForRole);
+    }
   }
 
   return supabaseResponse;
