@@ -1,10 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Avatar from '@mui/material/Avatar';
-import Chip from '@mui/material/Chip';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import IconButton from '@mui/material/IconButton';
@@ -16,6 +15,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CommentIcon from '@mui/icons-material/Comment';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
+import { getSessionUser } from '@/lib/supabase/session';
 
 interface Notification {
   id: number;
@@ -27,56 +27,7 @@ interface Notification {
   actionUrl?: string;
 }
 
-const mockNotifications: Notification[] = [
-  {
-    id: 1,
-    type: 'flag',
-    title: 'New flagged content',
-    message: 'A post has been flagged for inappropriate content',
-    time: '5m ago',
-    isRead: false,
-  },
-  {
-    id: 2,
-    type: 'concern',
-    title: 'New concern submitted',
-    message: 'Streetlight issue reported in Area 8',
-    time: '15m ago',
-    isRead: false,
-  },
-  {
-    id: 3,
-    type: 'suggestion',
-    title: 'New suggestion received',
-    message: 'Community garden project proposal',
-    time: '1h ago',
-    isRead: false,
-  },
-  {
-    id: 4,
-    type: 'resolved',
-    title: 'Concern resolved',
-    message: 'Garbage collection issue has been marked as resolved',
-    time: '2h ago',
-    isRead: true,
-  },
-  {
-    id: 5,
-    type: 'comment',
-    title: 'New comment on flagged content',
-    message: 'Admin added a comment on your flagged item',
-    time: '3h ago',
-    isRead: true,
-  },
-  {
-    id: 6,
-    type: 'flag',
-    title: 'High priority flag',
-    message: 'Content flagged as misinformation requires immediate review',
-    time: '4h ago',
-    isRead: true,
-  },
-];
+// Removed mockNotifications
 
 const getNotificationIcon = (type: string) => {
   switch (type) {
@@ -89,24 +40,67 @@ const getNotificationIcon = (type: string) => {
     case 'resolved':
       return <CheckCircleIcon sx={{ color: '#4CAF50' }} />;
     case 'comment':
-      return <CommentIcon sx={{ color: '#71767b' }} />;
+      return <CommentIcon sx={{ color: 'text.secondary' }} />;
     default:
-      return <FlagIcon sx={{ color: '#71767b' }} />;
+      return <FlagIcon sx={{ color: 'text.secondary' }} />;
   }
 };
 
-export default function ModeratorNotificationsPage() {
-  const [tabValue, setTabValue] = useState(0);
-  const [notifications, setNotifications] = useState(mockNotifications);
+/** A notification as the moderator page renders it. */
+interface NotificationView {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  time: string;
+  isRead: boolean;
+  actionUrl: string | null;
+}
 
-  const handleMarkAllRead = () => {
+
+export default function ModeratorNotificationsPage() {
+  const supabase = createClient();
+  const [tabValue, setTabValue] = useState(0);
+  const [notifications, setNotifications] = useState<NotificationView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchNotifications() {
+      setIsLoading(true);
+      const { data } = await supabase
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (data) {
+        setNotifications(data.map(n => ({
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          time: new Date(n.created_at).toLocaleDateString(),
+          isRead: n.is_read,
+          actionUrl: n.link
+        })));
+      }
+      setIsLoading(false);
+    }
+    fetchNotifications();
+  }, []);
+
+  const handleMarkAllRead = async () => {
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    const user = await getSessionUser();
+    if (user) {
+      await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id);
+    }
   };
 
-  const handleMarkRead = (id: number) => {
+  const handleMarkRead = async (id: number) => {
     setNotifications(prev =>
       prev.map(n => (n.id === id ? { ...n, isRead: true } : n))
     );
+    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
   };
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
@@ -127,7 +121,7 @@ export default function ModeratorNotificationsPage() {
           top: 0,
           bgcolor: 'rgba(0, 0, 0, 0.85)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
           zIndex: 100,
           px: 2,
           py: 1.5,
@@ -135,10 +129,10 @@ export default function ModeratorNotificationsPage() {
       >
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box>
-            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#e7e9ea' }}>
+            <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: 'text.primary' }}>
               Notifications
             </Typography>
-            <Typography sx={{ fontSize: '0.8125rem', color: '#71767b' }}>
+            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
               {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
             </Typography>
           </Box>
@@ -163,13 +157,13 @@ export default function ModeratorNotificationsPage() {
         value={tabValue}
         onChange={(_, v) => setTabValue(v)}
         sx={{
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
           '& .MuiTab-root': {
-            color: '#71767b',
+            color: 'text.secondary',
             textTransform: 'none',
             fontSize: '0.875rem',
             fontWeight: 500,
-            '&.Mui-selected': { color: '#e7e9ea' },
+            '&.Mui-selected': { color: 'text.primary' },
           },
           '& .MuiTabs-indicator': { bgcolor: '#1d9bf0' },
         }}
@@ -188,7 +182,7 @@ export default function ModeratorNotificationsPage() {
             display: 'flex',
             gap: 1.5,
             p: 2,
-            borderBottom: '1px solid #2f3336',
+            borderBottom: 1, borderColor: 'divider',
             bgcolor: notification.isRead ? 'transparent' : 'rgba(29, 155, 240, 0.05)',
             cursor: 'pointer',
             '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.03)' },
@@ -200,7 +194,7 @@ export default function ModeratorNotificationsPage() {
               width: 40,
               height: 40,
               borderRadius: '50%',
-              bgcolor: '#16181c',
+              bgcolor: 'background.default',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -216,7 +210,7 @@ export default function ModeratorNotificationsPage() {
                 sx={{
                   fontWeight: notification.isRead ? 400 : 700,
                   fontSize: '0.938rem',
-                  color: '#e7e9ea',
+                  color: 'text.primary',
                 }}
               >
                 {notification.title}
@@ -235,19 +229,19 @@ export default function ModeratorNotificationsPage() {
             <Typography
               sx={{
                 fontSize: '0.875rem',
-                color: '#71767b',
+                color: 'text.secondary',
                 mb: 0.5,
               }}
             >
               {notification.message}
             </Typography>
-            <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+            <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
               {notification.time}
             </Typography>
           </Box>
 
           {/* More */}
-          <IconButton size="small" sx={{ color: '#71767b', alignSelf: 'flex-start' }}>
+          <IconButton size="small" sx={{ color: 'text.secondary', alignSelf: 'flex-start' }}>
             <MoreHorizIcon />
           </IconButton>
         </Box>
@@ -255,15 +249,24 @@ export default function ModeratorNotificationsPage() {
 
       {filteredNotifications.length === 0 && (
         <Box sx={{ p: 4, textAlign: 'center' }}>
-          <CheckCircleIcon sx={{ fontSize: 48, color: '#4CAF50', mb: 2 }} />
-          <Typography sx={{ color: '#e7e9ea', fontWeight: 600 }}>
-            No notifications
-          </Typography>
-          <Typography sx={{ color: '#71767b', fontSize: '0.875rem' }}>
-            You&apos;re all caught up!
-          </Typography>
+          {isLoading ? (
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>Loading...</Typography>
+          ) : (
+            <>
+              <CheckCircleIcon sx={{ fontSize: 48, color: '#4CAF50', mb: 2 }} />
+              <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>
+                No notifications
+              </Typography>
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+                You&apos;re all caught up!
+              </Typography>
+            </>
+          )}
         </Box>
       )}
     </Box>
   );
 }
+
+
+

@@ -30,24 +30,6 @@ const fadeInUp = keyframes`
   }
 `;
 
-const pulse = keyframes`
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.05);
-  }
-`;
-
-const shimmer = keyframes`
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-`;
-
 const REQUEST_TYPES = [
   'Document Request (Clearance, ID)',
   'Certificate of Indigency',

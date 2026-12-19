@@ -11,21 +11,6 @@ import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 
 // Animation keyframes
-const fadeIn = keyframes`
-  from { opacity: 0; }
-  to { opacity: 1; }
-`;
-
-const slideUp = keyframes`
-  from { 
-    opacity: 0; 
-    transform: translateY(30px); 
-  }
-  to { 
-    opacity: 1; 
-    transform: translateY(0); 
-  }
-`;
 
 const scaleIn = keyframes`
   from { 
@@ -78,33 +63,6 @@ const SHOWCASE_ITEMS = [
 ];
 
 // Gallery grid items
-const GALLERY_ITEMS = [
-  {
-    image: '/images/showcase/community1.png',
-    title: 'Community Events',
-    span: 'large',
-  },
-  {
-    image: '/images/showcase/nature1.png',
-    title: 'Natural Beauty',
-    span: 'small',
-  },
-  {
-    image: '/images/showcase/culture1.png',
-    title: 'Rich Culture',
-    span: 'small',
-  },
-  {
-    image: '/images/showcase/heritage1.png',
-    title: 'Historic Heritage',
-    span: 'medium',
-  },
-  {
-    image: '/images/showcase/lifestyle1.png',
-    title: 'Campus Life',
-    span: 'medium',
-  },
-];
 
 export default function CommunityShowcase() {
   const [currentSlide, setCurrentSlide] = useState(0);

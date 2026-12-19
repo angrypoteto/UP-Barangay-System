@@ -7,8 +7,6 @@ import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Divider from '@mui/material/Divider';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -18,7 +16,6 @@ import Snackbar from '@mui/material/Snackbar';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import SecurityIcon from '@mui/icons-material/Security';
 import StorageIcon from '@mui/icons-material/Storage';
-import PaletteIcon from '@mui/icons-material/Palette';
 import EmailIcon from '@mui/icons-material/Email';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SaveIcon from '@mui/icons-material/Save';
@@ -104,9 +101,9 @@ export default function AdminSettingsPage() {
   const SettingSection = ({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) => (
     <Card
       sx={{
-        bgcolor: '#16181c',
+        bgcolor: 'background.default',
         borderRadius: 3,
-        border: '1px solid #2f3336',
+        border: 1, borderColor: 'divider',
         mb: 3,
         overflow: 'hidden',
       }}
@@ -117,12 +114,12 @@ export default function AdminSettingsPage() {
           alignItems: 'center',
           gap: 1.5,
           p: 2,
-          borderBottom: '1px solid #2f3336',
-          bgcolor: '#202327',
+          borderBottom: 1, borderColor: 'divider',
+          bgcolor: 'background.paper',
         }}
       >
         <Icon sx={{ color: '#7B1113', fontSize: 24 }} />
-        <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: '#e7e9ea' }}>
+        <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: 'text.primary' }}>
           {title}
         </Typography>
       </Box>
@@ -137,16 +134,16 @@ export default function AdminSettingsPage() {
         justifyContent: 'space-between',
         alignItems: 'flex-start',
         py: 1.5,
-        borderBottom: '1px solid #2f3336',
+        borderBottom: 1, borderColor: 'divider',
         '&:last-child': { borderBottom: 'none' },
       }}
     >
       <Box sx={{ flex: 1, pr: 2 }}>
-        <Typography sx={{ fontSize: '0.938rem', color: '#e7e9ea', fontWeight: 500 }}>
+        <Typography sx={{ fontSize: '0.938rem', color: 'text.primary', fontWeight: 500 }}>
           {label}
         </Typography>
         {description && (
-          <Typography sx={{ fontSize: '0.813rem', color: '#71767b', mt: 0.25 }}>
+          <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary', mt: 0.25 }}>
             {description}
           </Typography>
         )}
@@ -165,12 +162,12 @@ export default function AdminSettingsPage() {
           bgcolor: 'rgba(0, 0, 0, 0.8)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+            <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
               Settings
             </Typography>
             <Box sx={{ display: 'flex', gap: 1 }}>
@@ -179,11 +176,11 @@ export default function AdminSettingsPage() {
                 startIcon={<RestoreIcon />}
                 onClick={() => setResetDialogOpen(true)}
                 sx={{
-                  borderColor: '#2f3336',
-                  color: '#e7e9ea',
+                  borderColor: 'divider',
+                  color: 'text.primary',
                   textTransform: 'none',
                   borderRadius: 5,
-                  '&:hover': { borderColor: '#71767b', bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                  '&:hover': { borderColor: 'text.secondary', bgcolor: 'action.hover' },
                 }}
               >
                 Reset
@@ -199,7 +196,7 @@ export default function AdminSettingsPage() {
                   textTransform: 'none',
                   borderRadius: 5,
                   '&:hover': { bgcolor: '#9B1315' },
-                  '&:disabled': { bgcolor: '#2f3336', color: '#71767b' },
+                  '&:disabled': { bgcolor: 'divider', color: 'text.secondary' },
                 }}
               >
                 Save
@@ -234,9 +231,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 220,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -249,9 +246,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 220,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -264,9 +261,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 220,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -279,9 +276,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 220,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -363,9 +360,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -379,9 +376,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -405,9 +402,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -435,9 +432,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -451,9 +448,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -467,9 +464,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -517,9 +514,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -543,9 +540,9 @@ export default function AdminSettingsPage() {
               sx={{
                 width: 100,
                 '& .MuiOutlinedInput-root': {
-                  color: '#e7e9ea',
-                  '& fieldset': { borderColor: '#2f3336' },
-                  '&:hover fieldset': { borderColor: '#71767b' },
+                  color: 'text.primary',
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
                 },
               }}
             />
@@ -560,17 +557,17 @@ export default function AdminSettingsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Save Settings?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
             Are you sure you want to save these settings? Changes will take effect immediately.
           </Typography>
         </DialogContent>
@@ -578,10 +575,10 @@ export default function AdminSettingsPage() {
           <Button
             onClick={() => setSaveDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -609,18 +606,18 @@ export default function AdminSettingsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1 }}>
           <WarningAmberIcon sx={{ color: '#FF9800' }} />
           Reset Settings?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
             This will reset all settings to their default values. This action cannot be undone.
           </Typography>
         </DialogContent>
@@ -628,10 +625,10 @@ export default function AdminSettingsPage() {
           <Button
             onClick={() => setResetDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -663,7 +660,7 @@ export default function AdminSettingsPage() {
           onClose={() => setSnackbarOpen(false)}
           severity="success"
           sx={{
-            bgcolor: '#16181c',
+            bgcolor: 'background.default',
             color: '#4CAF50',
             border: '1px solid #4CAF50',
           }}
@@ -674,3 +671,6 @@ export default function AdminSettingsPage() {
     </Box>
   );
 }
+
+
+

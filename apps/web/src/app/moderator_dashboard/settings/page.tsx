@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
-import Divider from '@mui/material/Divider';
 import Button from '@mui/material/Button';
 import Avatar from '@mui/material/Avatar';
 import TextField from '@mui/material/TextField';
@@ -38,25 +37,25 @@ export default function ModeratorSettingsPage() {
           top: 0,
           bgcolor: 'rgba(0, 0, 0, 0.85)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
           zIndex: 100,
           px: 2,
           py: 1.5,
         }}
       >
-        <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#e7e9ea' }}>
+        <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: 'text.primary' }}>
           Settings
         </Typography>
-        <Typography sx={{ fontSize: '0.8125rem', color: '#71767b' }}>
+        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
           Manage your moderator preferences
         </Typography>
       </Box>
 
       {/* Profile Section */}
-      <Box sx={{ p: 2, borderBottom: '1px solid #2f3336' }}>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
           <PersonIcon sx={{ color: '#1d9bf0' }} />
-          <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Profile</Typography>
+          <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Profile</Typography>
         </Box>
         
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
@@ -72,8 +71,8 @@ export default function ModeratorSettingsPage() {
             M
           </Avatar>
           <Box>
-            <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Moderator User</Typography>
-            <Typography sx={{ color: '#71767b', fontSize: '0.875rem' }}>@moderator</Typography>
+            <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Moderator User</Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>@moderator</Typography>
             <Typography sx={{ color: '#1d9bf0', fontSize: '0.75rem', mt: 0.5 }}>
               Moderator since November 2024
             </Typography>
@@ -82,10 +81,10 @@ export default function ModeratorSettingsPage() {
       </Box>
 
       {/* Notifications Section */}
-      <Box sx={{ p: 2, borderBottom: '1px solid #2f3336' }}>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
           <NotificationsIcon sx={{ color: '#1d9bf0' }} />
-          <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Notifications</Typography>
+          <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Notifications</Typography>
         </Box>
 
         {[
@@ -104,10 +103,10 @@ export default function ModeratorSettingsPage() {
             }}
           >
             <Box>
-              <Typography sx={{ color: '#e7e9ea', fontSize: '0.938rem' }}>
+              <Typography sx={{ color: 'text.primary', fontSize: '0.938rem' }}>
                 {item.label}
               </Typography>
-              <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
                 {item.desc}
               </Typography>
             </Box>
@@ -130,10 +129,10 @@ export default function ModeratorSettingsPage() {
       </Box>
 
       {/* Email Section */}
-      <Box sx={{ p: 2, borderBottom: '1px solid #2f3336' }}>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
           <EmailIcon sx={{ color: '#1d9bf0' }} />
-          <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Email Preferences</Typography>
+          <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Email Preferences</Typography>
         </Box>
 
         <Box
@@ -145,10 +144,10 @@ export default function ModeratorSettingsPage() {
           }}
         >
           <Box>
-            <Typography sx={{ color: '#e7e9ea', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.primary', fontSize: '0.938rem' }}>
               Daily email digest
             </Typography>
-            <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
               Receive a daily summary of moderation activity
             </Typography>
           </Box>
@@ -170,10 +169,10 @@ export default function ModeratorSettingsPage() {
       </Box>
 
       {/* Security Section */}
-      <Box sx={{ p: 2, borderBottom: '1px solid #2f3336' }}>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
           <SecurityIcon sx={{ color: '#1d9bf0' }} />
-          <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Security</Typography>
+          <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Security</Typography>
         </Box>
 
         <Box
@@ -185,10 +184,10 @@ export default function ModeratorSettingsPage() {
           }}
         >
           <Box>
-            <Typography sx={{ color: '#e7e9ea', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.primary', fontSize: '0.938rem' }}>
               Change password
             </Typography>
-            <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
               Update your account password
             </Typography>
           </Box>
@@ -206,13 +205,13 @@ export default function ModeratorSettingsPage() {
         </Box>
 
         <Box sx={{ py: 1.5 }}>
-          <Typography sx={{ color: '#e7e9ea', fontSize: '0.938rem', mb: 0.5 }}>
+          <Typography sx={{ color: 'text.primary', fontSize: '0.938rem', mb: 0.5 }}>
             Session info
           </Typography>
-          <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
             Last login: December 1, 2025, 8:30 AM
           </Typography>
-          <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
             IP: 192.168.1.***
           </Typography>
         </Box>
@@ -222,7 +221,7 @@ export default function ModeratorSettingsPage() {
       <Box sx={{ p: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
           <DarkModeIcon sx={{ color: '#1d9bf0' }} />
-          <Typography sx={{ fontWeight: 700, color: '#e7e9ea' }}>Appearance</Typography>
+          <Typography sx={{ fontWeight: 700, color: 'text.primary' }}>Appearance</Typography>
         </Box>
 
         <Box
@@ -234,10 +233,10 @@ export default function ModeratorSettingsPage() {
           }}
         >
           <Box>
-            <Typography sx={{ color: '#e7e9ea', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.primary', fontSize: '0.938rem' }}>
               Dark mode
             </Typography>
-            <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
               Currently using dark theme
             </Typography>
           </Box>
@@ -263,13 +262,13 @@ export default function ModeratorSettingsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', borderBottom: '1px solid #2f3336' }}>
+        <DialogTitle sx={{ color: 'text.primary', borderBottom: 1, borderColor: 'divider' }}>
           Change Password
         </DialogTitle>
         <DialogContent sx={{ mt: 2 }}>
@@ -280,12 +279,12 @@ export default function ModeratorSettingsPage() {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
             }}
           />
           <TextField
@@ -295,12 +294,12 @@ export default function ModeratorSettingsPage() {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
             }}
           />
           <TextField
@@ -309,17 +308,17 @@ export default function ModeratorSettingsPage() {
             label="Confirm New Password"
             sx={{
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
             }}
           />
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setPasswordDialogOpen(false)} sx={{ color: '#71767b' }}>
+          <Button onClick={() => setPasswordDialogOpen(false)} sx={{ color: 'text.secondary' }}>
             Cancel
           </Button>
           <Button
@@ -333,3 +332,6 @@ export default function ModeratorSettingsPage() {
     </Box>
   );
 }
+
+
+

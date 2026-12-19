@@ -22,7 +22,7 @@ import type {
 /**
  * User profile as stored in the database
  */
-export interface UserProfile {
+export type UserProfile = {
   id: string; // UUID
   email: string;
   first_name: string;
@@ -56,18 +56,18 @@ export interface UserProfile {
 /**
  * User profile for insertion (omitting auto-generated fields)
  */
-export type UserProfileInsert = Omit<UserProfile, 'id' | 'created_at' | 'updated_at' | 'full_name'>;
+export type UserProfileInsert = Omit<UserProfile, 'created_at' | 'updated_at' | 'full_name'>;
 
 /**
  * User profile for updates (all fields optional except id)
  */
-export type UserProfileUpdate = Partial<Omit<UserProfile, 'id' | 'created_at' | 'updated_at'>>;
+export type UserProfileUpdate = Partial<Omit<UserProfile, 'id' | 'created_at'>>;
 
 /**
  * Household member as stored in the database
  * Can be family members or non-family (roommates, friends, partners)
  */
-export interface HouseholdMember {
+export type HouseholdMember = {
   id: string; // UUID
   user_id: string; // UUID
   full_name: string;
@@ -113,7 +113,7 @@ export type FamilyMemberUpdate = HouseholdMemberUpdate;
 /**
  * Announcement as stored in the database
  */
-export interface Announcement {
+export type Announcement = {
   id: number; // BIGINT
   title: string;
   content: string;
@@ -142,7 +142,7 @@ export type AnnouncementUpdate = Partial<
 /**
  * Concern as stored in the database
  */
-export interface Concern {
+export type Concern = {
   id: number; // BIGINT
   title: string;
   description: string;
@@ -175,7 +175,7 @@ export type ConcernUpdate = Partial<
 /**
  * Suggestion as stored in the database
  */
-export interface Suggestion {
+export type Suggestion = {
   id: number; // BIGINT
   title: string;
   description: string;
@@ -191,7 +191,7 @@ export type SuggestionInsert = Omit<Suggestion, 'id' | 'created_at'>;
 /**
  * Concern category as stored in the database
  */
-export interface ConcernCategory {
+export type ConcernCategory = {
   id: number; // BIGINT
   name: string;
   description: string | null;
@@ -210,7 +210,7 @@ export type ConcernCategoryInsert = Omit<
 /**
  * Concern template as stored in the database
  */
-export interface ConcernTemplate {
+export type ConcernTemplate = {
   id: number; // BIGINT
   name: string;
   title_template: string;
@@ -232,7 +232,7 @@ export type ConcernTemplateInsert = Omit<
 /**
  * Audit log as stored in the database
  */
-export interface AuditLog {
+export type AuditLog = {
   id: number; // BIGINT
   user_id: string; // UUID
   action_type: AuditActionType;
@@ -253,48 +253,28 @@ export type AuditLogInsert = Omit<AuditLog, 'id' | 'created_at'>;
 /**
  * Database schema type for Supabase client
  */
-export interface Database {
-  public: {
-    Tables: {
-      user_profiles: {
-        Row: UserProfile;
-        Insert: UserProfileInsert;
-        Update: UserProfileUpdate;
-      };
-      family_members: {
-        Row: FamilyMember;
-        Insert: FamilyMemberInsert;
-        Update: FamilyMemberUpdate;
-      };
-      announcements: {
-        Row: Announcement;
-        Insert: AnnouncementInsert;
-        Update: AnnouncementUpdate;
-      };
-      concerns: {
-        Row: Concern;
-        Insert: ConcernInsert;
-        Update: ConcernUpdate;
-      };
-      suggestions: {
-        Row: Suggestion;
-        Insert: SuggestionInsert;
-      };
-      concern_categories: {
-        Row: ConcernCategory;
-        Insert: ConcernCategoryInsert;
-      };
-      concern_templates: {
-        Row: ConcernTemplate;
-        Insert: ConcernTemplateInsert;
-      };
-      audit_logs: {
-        Row: AuditLog;
-        Insert: AuditLogInsert;
-      };
-    };
-    Enums: {
-      user_role: UserRole;
-    };
-  };
-}
+
+// ─── Database schema ─────────────────────────────────────────────────────────
+// The canonical schema is generated from the hosted project; see database.ts.
+// Hand-maintaining it silently degrades every query to `never`, because
+// supabase-js only engages when the shape matches exactly.
+export type { Database, Json } from './database';
+import type { Database } from './database';
+
+type Tables = Database['public']['Tables'];
+
+/** Row types straight off the generated schema. */
+export type PostRow = Tables['posts']['Row'];
+export type PostInsert = Tables['posts']['Insert'];
+export type PostCommentRow = Tables['post_comments']['Row'];
+export type PostLikeRow = Tables['post_likes']['Row'];
+export type NotificationRow = Tables['notifications']['Row'];
+export type NotificationInsert = Tables['notifications']['Insert'];
+export type FlaggedContentRow = Tables['flagged_content']['Row'];
+export type PasswordResetRow = Tables['password_resets']['Row'];
+export type BugReportRow = Tables['bug_reports']['Row'];
+export type FeatureRequestRow = Tables['feature_requests']['Row'];
+export type FeedbackRow = Tables['feedback']['Row'];
+export type SuggestionCommentRow = Tables['suggestion_comments']['Row'];
+export type SystemSettingRow = Tables['system_settings']['Row'];
+export type ApiKeyRow = Tables['api_keys']['Row'];

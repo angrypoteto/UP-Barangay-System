@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Card from '@mui/material/Card';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -16,144 +15,51 @@ import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import Select from '@mui/material/Select';
 import SearchIcon from '@mui/icons-material/Search';
-import FilterListIcon from '@mui/icons-material/FilterList';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import PostSkeleton from '@/components/dashboard/PostSkeleton';
 import PersonIcon from '@mui/icons-material/Person';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import ImageIcon from '@mui/icons-material/Image';
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
 import { useRouter } from 'next/navigation';
-import { getStatusColor, getStatusLabel, getPriorityColor } from '@/lib/utils/statusHelpers';
+import { dbStatusToUI, getPriorityColor, getStatusColor, getStatusLabel, uiStatusToDB } from '@/lib/utils/statusHelpers';
 import { formatDate } from '@/lib/utils/formatters';
+import { createClient } from '@/lib/supabase/client';
 
-// Mock concerns data
-const mockConcerns = [
-  {
-    id: 1,
-    ticketNumber: 'CON-2025-001245',
-    title: 'Streetlight malfunction near covered court',
-    description: 'The streetlight at the corner of Acacia Lane and Mango Street has been flickering for the past 3 days and completely went out last night. This is a safety concern as the area is very dark.',
-    category: 'Infrastructure',
-    status: 'open',
-    priority: 'high',
-    author: {
-      name: 'Maria Santos',
-      email: 'maria.santos@email.com',
-      avatar: null,
-      district: 'Area 5',
-    },
-    location: 'Acacia Lane cor. Mango Street, Area 5',
-    createdAt: '2025-12-01T08:30:00',
-    updatedAt: '2025-12-01T08:30:00',
-    assignedTo: null,
-    images: 2,
-    comments: 3,
-  },
-  {
-    id: 2,
-    ticketNumber: 'CON-2025-001244',
-    title: 'Stray dogs causing disturbance',
-    description: 'Several stray dogs have been roaming around the elementary school area during dismissal time. Parents are concerned about the safety of children.',
-    category: 'Public Safety',
-    status: 'in_progress',
-    priority: 'urgent',
-    author: {
-      name: 'Juan Dela Cruz',
-      email: 'juan.dc@email.com',
-      avatar: null,
-      district: 'Area 3',
-    },
-    location: 'Near Barangay Elementary School, Area 3',
-    createdAt: '2025-11-30T14:20:00',
-    updatedAt: '2025-12-01T09:15:00',
-    assignedTo: 'Staff Member 1',
-    images: 1,
-    comments: 8,
-  },
-  {
-    id: 3,
-    ticketNumber: 'CON-2025-001243',
-    title: 'Garbage not collected for 2 days',
-    description: 'Our street (Sampaguita St.) has not had garbage collection for 2 days now. The garbage is piling up and starting to smell.',
-    category: 'Sanitation',
-    status: 'resolved',
-    priority: 'medium',
-    author: {
-      name: 'Ana Reyes',
-      email: 'ana.r@email.com',
-      avatar: null,
-      district: 'Area 12',
-    },
-    location: 'Sampaguita Street, Area 12',
-    createdAt: '2025-11-28T10:00:00',
-    updatedAt: '2025-11-30T16:45:00',
-    assignedTo: 'Staff Member 2',
-    images: 3,
-    comments: 5,
-  },
-  {
-    id: 4,
-    ticketNumber: 'CON-2025-001242',
-    title: 'Water pipe leak on main road',
-    description: 'There is a significant water leak from an underground pipe near the basketball court. Water has been flowing for several hours.',
-    category: 'Utilities',
-    status: 'in_progress',
-    priority: 'urgent',
-    author: {
-      name: 'Pedro Garcia',
-      email: 'pedro.g@email.com',
-      avatar: null,
-      district: 'Area 7',
-    },
-    location: 'Main Road near Basketball Court, Area 7',
-    createdAt: '2025-11-30T07:45:00',
-    updatedAt: '2025-11-30T11:30:00',
-    assignedTo: 'Staff Member 1',
-    images: 2,
-    comments: 12,
-  },
-  {
-    id: 5,
-    ticketNumber: 'CON-2025-001241',
-    title: 'Noise complaint - late night karaoke',
-    description: 'Neighbors at Block 15 have been having loud karaoke sessions past midnight for the past week. This is disturbing the peace of the community.',
-    category: 'Noise',
-    status: 'closed',
-    priority: 'low',
-    author: {
-      name: 'Elena Cruz',
-      email: 'elena.c@email.com',
-      avatar: null,
-      district: 'Area 8',
-    },
-    location: 'Block 15, Area 8',
-    createdAt: '2025-11-25T22:30:00',
-    updatedAt: '2025-11-28T14:00:00',
-    assignedTo: 'Staff Member 3',
-    images: 0,
-    comments: 6,
-  },
-];
+// Map DB status to UI status
+interface ConcernItem {
+  id: number;
+  ticketNumber: string;
+  title: string;
+  description: string;
+  category: string;
+  status: string;
+  priority: string;
+  author: { name: string; email: string; avatar: string | null; district: string };
+  location: string;
+  createdAt: string;
+  updatedAt: string;
+  assignedTo: string | null;
+  images: number;
+  comments: number;
+}
 
 const categories = [
   'All Categories',
   'Infrastructure',
-  'Public Safety',
+  'Peace & Order',
   'Sanitation',
-  'Utilities',
-  'Noise',
-  'Traffic',
-  'Other',
+  'Health',
+  'Social Services',
+  'Environment',
+  'Others',
 ];
 
 const staffMembers = [
@@ -163,26 +69,63 @@ const staffMembers = [
   'Staff Member 4',
 ];
 
-// Status/priority helpers and formatDate imported from shared utils
-
 export default function AdminConcernsPage() {
   const router = useRouter();
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedConcern, setSelectedConcern] = useState<typeof mockConcerns[0] | null>(null);
+  const [selectedConcern, setSelectedConcern] = useState<ConcernItem | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [newAssignee, setNewAssignee] = useState('');
-  const [concerns, setConcerns] = useState(mockConcerns);
+  const [concerns, setConcerns] = useState<ConcernItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchConcerns = useCallback(async () => {
+    setIsLoading(true);
+    const { data } = await supabase
+      .from('concerns')
+      .select('*, user_profiles(full_name, email, avatar_url, address_area)')
+      .order('created_at', { ascending: false });
+
+    const mapped: ConcernItem[] = (data || []).map((c) => ({
+      id: c.id,
+      ticketNumber: `CON-${new Date(c.created_at).getFullYear()}-${String(c.id).padStart(6, '0')}`,
+      title: c.title,
+      description: c.description,
+      category: c.category,
+      status: dbStatusToUI(c.status),
+      priority: c.priority?.toLowerCase() || 'medium',
+      author: {
+        name: c.user_profiles?.full_name || 'Unknown',
+        email: c.user_profiles?.email || '',
+        avatar: c.user_profiles?.avatar_url || null,
+        district: c.user_profiles?.address_area || 'N/A',
+      },
+      location: c.user_profiles?.address_area || 'N/A',
+      createdAt: c.created_at,
+      updatedAt: c.updated_at || c.created_at,
+      assignedTo: c.admin_notes,
+      images: c.image_urls?.length || 0,
+      comments: 0,
+    }));
+
+    setConcerns(mapped);
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchConcerns();
+  }, [fetchConcerns]);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, concern: typeof mockConcerns[0]) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, concern: ConcernItem) => {
     event.stopPropagation();
     setMenuAnchorEl(event.currentTarget);
     setSelectedConcern(concern);
@@ -192,30 +135,45 @@ export default function AdminConcernsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleStatusChange = () => {
+  const handleStatusChange = async () => {
     if (selectedConcern && newStatus) {
-      setConcerns(prev =>
-        prev.map(c =>
-          c.id === selectedConcern.id
-            ? { ...c, status: newStatus, updatedAt: new Date().toISOString() }
-            : c
-        )
-      );
+      const dbStatus = uiStatusToDB(newStatus);
+      const { error } = await supabase
+        .from('concerns')
+        .update({ status: dbStatus, updated_at: new Date().toISOString() })
+        .eq('id', selectedConcern.id);
+
+      if (!error) {
+        setConcerns(prev =>
+          prev.map(c =>
+            c.id === selectedConcern.id
+              ? { ...c, status: newStatus, updatedAt: new Date().toISOString() }
+              : c
+          )
+        );
+      }
     }
     setStatusDialogOpen(false);
     setNewStatus('');
     handleMenuClose();
   };
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (selectedConcern && newAssignee) {
-      setConcerns(prev =>
-        prev.map(c =>
-          c.id === selectedConcern.id
-            ? { ...c, assignedTo: newAssignee, updatedAt: new Date().toISOString() }
-            : c
-        )
-      );
+      const { error } = await supabase
+        .from('concerns')
+        .update({ admin_notes: newAssignee, updated_at: new Date().toISOString() })
+        .eq('id', selectedConcern.id);
+
+      if (!error) {
+        setConcerns(prev =>
+          prev.map(c =>
+            c.id === selectedConcern.id
+              ? { ...c, assignedTo: newAssignee, updatedAt: new Date().toISOString() }
+              : c
+          )
+        );
+      }
     }
     setAssignDialogOpen(false);
     setNewAssignee('');
@@ -266,19 +224,19 @@ export default function AdminConcernsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Concerns
               </Typography>
-              <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                 {statusCounts.all} total · {statusCounts.open} open
               </Typography>
             </Box>
@@ -291,14 +249,14 @@ export default function AdminConcernsPage() {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              bgcolor: '#202327',
+              bgcolor: 'action.hover',
               borderRadius: '9999px',
               px: 2,
               py: 1,
               gap: 1,
             }}
           >
-            <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+            <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
             <Box
               component="input"
               placeholder="Search by title, ticket number, or author..."
@@ -309,114 +267,151 @@ export default function AdminConcernsPage() {
                 bgcolor: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#e7e9ea',
+                color: 'text.primary',
                 fontSize: '0.938rem',
                 '&::placeholder': {
-                  color: '#71767b',
+                  color: 'text.secondary',
                 },
               }}
             />
           </Box>
         </Box>
 
-        {/* Tabs */}
-        <Tabs
-          value={tabValue}
-          onChange={handleTabChange}
-          variant="scrollable"
-          scrollButtons="auto"
-          sx={{
-            '& .MuiTabs-indicator': {
-              bgcolor: '#7B1113',
-            },
-          }}
-        >
-          <Tab
-            label={`All (${statusCounts.all})`}
+        {/* Tabs and Filter */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider', pr: 2 }}>
+          <Tabs
+            value={tabValue}
+            onChange={handleTabChange}
+            variant="scrollable"
+            scrollButtons="auto"
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 0 ? 700 : 400,
-              fontSize: '0.875rem',
-              minWidth: 'auto',
-              px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label={`Open (${statusCounts.open})`}
-            sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 1 ? 700 : 400,
-              fontSize: '0.875rem',
-              minWidth: 'auto',
-              px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label={`In Progress (${statusCounts.in_progress})`}
-            sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 2 ? 700 : 400,
-              fontSize: '0.875rem',
-              minWidth: 'auto',
-              px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label={`Resolved (${statusCounts.resolved})`}
-            sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 3 ? 700 : 400,
-              fontSize: '0.875rem',
-              minWidth: 'auto',
-              px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label={`Closed (${statusCounts.closed})`}
-            sx={{
-              color: tabValue === 4 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 4 ? 700 : 400,
-              fontSize: '0.875rem',
-              minWidth: 'auto',
-              px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-        </Tabs>
-      </Box>
-
-      {/* Category Filter */}
-      <Box sx={{ px: 2, py: 1.5, display: 'flex', gap: 1, flexWrap: 'wrap', borderBottom: '1px solid #2f3336' }}>
-        {categories.map((cat) => (
-          <Chip
-            key={cat}
-            label={cat}
-            onClick={() => setCategoryFilter(cat)}
-            sx={{
-              bgcolor: categoryFilter === cat ? '#7B1113' : '#202327',
-              color: categoryFilter === cat ? '#fff' : '#e7e9ea',
-              '&:hover': {
-                bgcolor: categoryFilter === cat ? '#9B1315' : '#2f3336',
+              flex: 1,
+              '& .MuiTabs-indicator': {
+                bgcolor: '#7B1113',
               },
             }}
-          />
-        ))}
+          >
+            <Tab
+              label={`All (${statusCounts.all})`}
+              sx={{
+                color: tabValue === 0 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 0 ? 700 : 400,
+                fontSize: '0.875rem',
+                minWidth: 'auto',
+                px: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label={`Open (${statusCounts.open})`}
+              sx={{
+                color: tabValue === 1 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 1 ? 700 : 400,
+                fontSize: '0.875rem',
+                minWidth: 'auto',
+                px: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label={`In Progress (${statusCounts.in_progress})`}
+              sx={{
+                color: tabValue === 2 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 2 ? 700 : 400,
+                fontSize: '0.875rem',
+                minWidth: 'auto',
+                px: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label={`Resolved (${statusCounts.resolved})`}
+              sx={{
+                color: tabValue === 3 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 3 ? 700 : 400,
+                fontSize: '0.875rem',
+                minWidth: 'auto',
+                px: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label={`Closed (${statusCounts.closed})`}
+              sx={{
+                color: tabValue === 4 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 4 ? 700 : 400,
+                fontSize: '0.875rem',
+                minWidth: 'auto',
+                px: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+          </Tabs>
+          
+          <Box sx={{ ml: 2, display: { xs: 'none', sm: 'block' } }}>
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <Select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                displayEmpty
+                variant="outlined"
+                sx={{
+                  fontSize: '0.875rem',
+                  bgcolor: 'background.paper',
+                  borderRadius: 2,
+                  '& .MuiSelect-select': { py: 0.75, px: 2 },
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
+                  '&.Mui-focused fieldset': { borderColor: '#7B1113' },
+                }}
+              >
+                {categories.map((cat) => (
+                  <MenuItem key={cat} value={cat} sx={{ fontSize: '0.875rem' }}>
+                    {cat}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </Box>
+
+        {/* Mobile Filter (only shows on xs screens to prevent overflow) */}
+        <Box sx={{ px: 2, py: 1.5, display: { xs: 'block', sm: 'none' }, borderBottom: 1, borderColor: 'divider' }}>
+          <FormControl size="small" fullWidth>
+            <Select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              displayEmpty
+              variant="outlined"
+              sx={{
+                fontSize: '0.875rem',
+                bgcolor: 'background.paper',
+                borderRadius: 2,
+                '& fieldset': { borderColor: 'divider' },
+              }}
+            >
+              {categories.map((cat) => (
+                <MenuItem key={cat} value={cat} sx={{ fontSize: '0.875rem' }}>
+                  {cat}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
       </Box>
 
       {/* Concerns List */}
       <Box>
-        {filteredConcerns.length === 0 ? (
+        {isLoading ? (
+          <PostSkeleton count={3} />
+        ) : filteredConcerns.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
               No concerns found
             </Typography>
           </Box>
@@ -426,9 +421,9 @@ export default function AdminConcernsPage() {
               key={concern.id}
               sx={{
                 p: 2,
-                borderBottom: '1px solid #2f3336',
+                borderBottom: 1, borderColor: 'divider',
                 cursor: 'pointer',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                '&:hover': { bgcolor: 'action.hover' },
               }}
               onClick={() => router.push(`/admin_dashboard/concerns/${concern.id}`)}
             >
@@ -437,7 +432,7 @@ export default function AdminConcernsPage() {
                   sx={{
                     width: 40,
                     height: 40,
-                    bgcolor: '#2f3336',
+                    bgcolor: 'divider',
                     fontSize: '0.938rem',
                     fontWeight: 600,
                   }}
@@ -449,21 +444,21 @@ export default function AdminConcernsPage() {
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 0.5 }}>
                     <Box sx={{ flex: 1 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography sx={{ fontWeight: 600, fontSize: '0.875rem', color: '#e7e9ea' }}>
+                        <Typography sx={{ fontWeight: 600, fontSize: '0.875rem', color: 'text.primary' }}>
                           {concern.author.name}
                         </Typography>
-                        <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+                        <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                           · {formatDate(concern.createdAt)}
                         </Typography>
                       </Box>
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         {concern.ticketNumber}
                       </Typography>
                     </Box>
                     <IconButton
                       size="small"
                       onClick={(e) => handleMenuOpen(e, concern)}
-                      sx={{ color: '#71767b' }}
+                      sx={{ color: 'text.secondary' }}
                     >
                       <MoreVertIcon fontSize="small" />
                     </IconButton>
@@ -474,7 +469,7 @@ export default function AdminConcernsPage() {
                     sx={{
                       fontWeight: 700,
                       fontSize: '0.938rem',
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                       mb: 0.5,
                     }}
                   >
@@ -485,7 +480,7 @@ export default function AdminConcernsPage() {
                   <Typography
                     sx={{
                       fontSize: '0.875rem',
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                       mb: 1.5,
                       display: '-webkit-box',
                       WebkitLineClamp: 2,
@@ -527,7 +522,7 @@ export default function AdminConcernsPage() {
                         height: 24,
                         fontSize: '0.75rem',
                         bgcolor: 'rgba(113, 118, 123, 0.2)',
-                        color: '#71767b',
+                        color: 'text.secondary',
                       }}
                     />
                   </Box>
@@ -535,30 +530,30 @@ export default function AdminConcernsPage() {
                   {/* Meta Info */}
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <LocationOnIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <LocationOnIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         {concern.author.district}
                       </Typography>
                     </Box>
                     {concern.assignedTo && (
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <PersonIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                        <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                        <PersonIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                           {concern.assignedTo}
                         </Typography>
                       </Box>
                     )}
                     {concern.images > 0 && (
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <ImageIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                        <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                        <ImageIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                           {concern.images}
                         </Typography>
                       </Box>
                     )}
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <ChatBubbleOutlineIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <ChatBubbleOutlineIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         {concern.comments}
                       </Typography>
                     </Box>
@@ -577,8 +572,8 @@ export default function AdminConcernsPage() {
         onClose={handleMenuClose}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 2,
             minWidth: 180,
           },
@@ -591,7 +586,7 @@ export default function AdminConcernsPage() {
               router.push(`/admin_dashboard/concerns/${selectedConcern.id}`);
             }
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <VisibilityIcon sx={{ mr: 1.5, fontSize: 20 }} />
           View Details
@@ -601,7 +596,7 @@ export default function AdminConcernsPage() {
             setNewStatus(selectedConcern?.status || '');
             setStatusDialogOpen(true);
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <EditIcon sx={{ mr: 1.5, fontSize: 20 }} />
           Update Status
@@ -611,7 +606,7 @@ export default function AdminConcernsPage() {
             setNewAssignee(selectedConcern?.assignedTo || '');
             setAssignDialogOpen(true);
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <AssignmentIndIcon sx={{ mr: 1.5, fontSize: 20 }} />
           Assign Staff
@@ -624,34 +619,33 @@ export default function AdminConcernsPage() {
         onClose={() => setStatusDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 350,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Update Status
         </DialogTitle>
         <DialogContent>
           <FormControl fullWidth sx={{ mt: 1 }}>
-            <InputLabel sx={{ color: '#71767b' }}>Status</InputLabel>
+            <InputLabel sx={{ color: 'text.secondary' }}>Status</InputLabel>
             <Select
               value={newStatus}
               label="Status"
               onChange={(e) => setNewStatus(e.target.value)}
               sx={{
-                color: '#e7e9ea',
-                '.MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
-                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#71767b' },
-                '.MuiSvgIcon-root': { color: '#71767b' },
+                color: 'text.primary',
+                '.MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+                '.MuiSvgIcon-root': { color: 'text.secondary' },
               }}
             >
               <MenuItem value="open">Open</MenuItem>
               <MenuItem value="in_progress">In Progress</MenuItem>
               <MenuItem value="resolved">Resolved</MenuItem>
-              <MenuItem value="closed">Closed</MenuItem>
             </Select>
           </FormControl>
         </DialogContent>
@@ -659,10 +653,10 @@ export default function AdminConcernsPage() {
           <Button
             onClick={() => setStatusDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -689,28 +683,28 @@ export default function AdminConcernsPage() {
         onClose={() => setAssignDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 350,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Assign Staff
         </DialogTitle>
         <DialogContent>
           <FormControl fullWidth sx={{ mt: 1 }}>
-            <InputLabel sx={{ color: '#71767b' }}>Staff Member</InputLabel>
+            <InputLabel sx={{ color: 'text.secondary' }}>Staff Member</InputLabel>
             <Select
               value={newAssignee}
               label="Staff Member"
               onChange={(e) => setNewAssignee(e.target.value)}
               sx={{
-                color: '#e7e9ea',
-                '.MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
-                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#71767b' },
-                '.MuiSvgIcon-root': { color: '#71767b' },
+                color: 'text.primary',
+                '.MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+                '.MuiSvgIcon-root': { color: 'text.secondary' },
               }}
             >
               {staffMembers.map((staff) => (
@@ -725,10 +719,10 @@ export default function AdminConcernsPage() {
           <Button
             onClick={() => setAssignDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -751,3 +745,6 @@ export default function AdminConcernsPage() {
     </Box>
   );
 }
+
+
+

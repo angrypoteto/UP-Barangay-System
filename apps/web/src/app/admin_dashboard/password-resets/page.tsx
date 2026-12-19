@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
@@ -29,6 +30,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import { getSessionUser } from '@/lib/supabase/session';
 
 // Type definition for password reset request
 interface PasswordResetRequest {
@@ -48,112 +50,6 @@ interface PasswordResetRequest {
   ipAddress: string;
   userAgent: string;
 }
-
-// Mock password reset requests
-const mockRequests: PasswordResetRequest[] = [
-  {
-    id: 1,
-    user: {
-      name: 'Maria Santos',
-      email: 'maria.santos@email.com',
-      avatar: null,
-      district: 'Area 5',
-    },
-    status: 'pending',
-    requestedAt: '2025-12-01T08:30:00',
-    expiresAt: '2025-12-01T20:30:00',
-    ipAddress: '192.168.1.45',
-    userAgent: 'Chrome 120.0 / Windows 10',
-  },
-  {
-    id: 2,
-    user: {
-      name: 'Juan Dela Cruz',
-      email: 'juan.delacruz@email.com',
-      avatar: null,
-      district: 'Area 2',
-    },
-    status: 'pending',
-    requestedAt: '2025-12-01T07:15:00',
-    expiresAt: '2025-12-01T19:15:00',
-    ipAddress: '192.168.1.89',
-    userAgent: 'Safari 17.0 / macOS',
-  },
-  {
-    id: 3,
-    user: {
-      name: 'Ana Garcia',
-      email: 'ana.garcia@email.com',
-      avatar: null,
-      district: 'Area 3',
-    },
-    status: 'pending',
-    requestedAt: '2025-12-01T06:00:00',
-    expiresAt: '2025-12-01T18:00:00',
-    ipAddress: '192.168.1.112',
-    userAgent: 'Firefox 121.0 / Windows 11',
-  },
-  {
-    id: 4,
-    user: {
-      name: 'Carlos Mendoza',
-      email: 'carlos.m@email.com',
-      avatar: null,
-      district: 'Area 12',
-    },
-    status: 'approved',
-    requestedAt: '2025-11-30T14:30:00',
-    processedAt: '2025-11-30T15:00:00',
-    processedBy: 'Admin User',
-    ipAddress: '192.168.1.67',
-    userAgent: 'Chrome 120.0 / Android',
-  },
-  {
-    id: 5,
-    user: {
-      name: 'Elena Cruz',
-      email: 'elena.cruz@email.com',
-      avatar: null,
-      district: 'Area 8',
-    },
-    status: 'approved',
-    requestedAt: '2025-11-29T09:00:00',
-    processedAt: '2025-11-29T09:30:00',
-    processedBy: 'Admin User',
-    ipAddress: '192.168.1.23',
-    userAgent: 'Edge 120.0 / Windows 10',
-  },
-  {
-    id: 6,
-    user: {
-      name: 'Pedro Garcia',
-      email: 'pedro.g@email.com',
-      avatar: null,
-      district: 'Area 15',
-    },
-    status: 'rejected',
-    requestedAt: '2025-11-28T16:00:00',
-    processedAt: '2025-11-28T16:30:00',
-    processedBy: 'Admin User',
-    rejectionReason: 'Suspicious activity detected - multiple requests from different IPs',
-    ipAddress: '203.45.67.89',
-    userAgent: 'Unknown',
-  },
-  {
-    id: 7,
-    user: {
-      name: 'Rosa Martinez',
-      email: 'rosa.m@email.com',
-      avatar: null,
-      district: 'Area 6',
-    },
-    status: 'expired',
-    requestedAt: '2025-11-27T10:00:00',
-    expiresAt: '2025-11-27T22:00:00',
-    ipAddress: '192.168.1.156',
-    userAgent: 'Chrome 119.0 / iOS',
-  },
-];
 
 const formatTime = (dateString: string) => {
   const date = new Date(dateString);
@@ -197,9 +93,9 @@ const getStatusColor = (status: string) => {
     case 'rejected':
       return '#F44336';
     case 'expired':
-      return '#71767b';
+      return 'text.secondary';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -218,21 +114,73 @@ const getStatusLabel = (status: string) => {
   }
 };
 
+/** A password-reset request as this page renders it. */
+interface PasswordResetView {
+  id: number;
+  user: { name: string; email: string; avatar: string | null; district: string };
+  status: string;
+  requestedAt: string;
+  expiresAt: string | null;
+  processedAt: string | null;
+  processedBy?: string;
+  rejectionReason?: string;
+  ipAddress: string;
+  userAgent: string;
+}
+
+
 export default function PasswordResetsPage() {
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [requests, setRequests] = useState<PasswordResetRequest[]>(mockRequests);
+  const [requests, setRequests] = useState<PasswordResetView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedRequest, setSelectedRequest] = useState<PasswordResetRequest | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<PasswordResetView | null>(null);
+  const [actionDialogOpen, setActionDialogOpen] = useState(false);
   const [approveDialogOpen, setApproveDialogOpen] = useState(false);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [actionType, setActionType] = useState<'approve' | 'reject'>('approve');
   const [rejectionReason, setRejectionReason] = useState('');
+
+  const fetchRequests = useCallback(async () => {
+    setIsLoading(true);
+    const { data } = await supabase
+      .from('password_resets')
+      .select('*, user:user_profiles!password_resets_user_id_fkey(full_name, email, avatar_url, address_area), processor:user_profiles!password_resets_processed_by_fkey(full_name)')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      setRequests(data.map(req => ({
+        id: req.id,
+        user: {
+          name: req.user?.full_name || 'Unknown User',
+          email: req.user?.email || 'Unknown',
+          avatar: req.user?.avatar_url || null,
+          district: req.user?.address_area || 'Unknown Area',
+        },
+        status: req.status,
+        requestedAt: req.created_at,
+        expiresAt: req.expires_at,
+        processedAt: req.processed_at,
+        processedBy: req.processor?.full_name || undefined,
+        rejectionReason: req.rejection_reason || undefined,
+        ipAddress: req.ip_address || '-',
+        userAgent: req.user_agent || '-',
+      })));
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, request: PasswordResetRequest) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, request: PasswordResetView) => {
     setMenuAnchorEl(event.currentTarget);
     setSelectedRequest(request);
   };
@@ -241,49 +189,31 @@ export default function PasswordResetsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleApprove = () => {
+  const handleAction = async () => {
     if (selectedRequest) {
-      setRequests(prev =>
-        prev.map(r =>
-          r.id === selectedRequest.id
-            ? {
-                ...r,
-                status: 'approved',
-                processedAt: new Date().toISOString(),
-                processedBy: 'Admin User',
-              }
-            : r
-        )
-      );
-    }
-    setApproveDialogOpen(false);
-    handleMenuClose();
-  };
+      const user = await getSessionUser();
+      const now = new Date().toISOString();
+      const updates = {
+        status: actionType === 'approve' ? 'approved' : 'rejected',
+        processed_at: now,
+        processed_by: user?.id || null,
+        rejection_reason: actionType === 'reject' ? rejectionReason : null,
+      };
 
-  const handleReject = () => {
-    if (selectedRequest && rejectionReason.trim()) {
-      setRequests(prev =>
-        prev.map(r =>
-          r.id === selectedRequest.id
-            ? {
-                ...r,
-                status: 'rejected',
-                processedAt: new Date().toISOString(),
-                processedBy: 'Admin User',
-                rejectionReason: rejectionReason,
-              }
-            : r
-        )
-      );
+      await supabase.from('password_resets').update(updates).eq('id', selectedRequest.id);
+      fetchRequests();
     }
+    setActionDialogOpen(false);
+    setApproveDialogOpen(false);
     setRejectDialogOpen(false);
     setRejectionReason('');
     handleMenuClose();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedRequest) {
-      setRequests(prev => prev.filter(r => r.id !== selectedRequest.id));
+      await supabase.from('password_resets').delete().eq('id', selectedRequest.id);
+      fetchRequests();
     }
     handleMenuClose();
   };
@@ -321,26 +251,27 @@ export default function PasswordResetsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Password Reset Requests
               </Typography>
-              <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                 Manage user password reset requests
               </Typography>
             </Box>
             <IconButton
+              onClick={fetchRequests}
               sx={{
-                color: '#e7e9ea',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                color: 'text.primary',
+                '&:hover': { bgcolor: 'action.hover' },
               }}
               title="Refresh"
             >
@@ -358,24 +289,24 @@ export default function PasswordResetsPage() {
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+                  <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
                 </InputAdornment>
               ),
             }}
             sx={{
               mb: 1,
               '& .MuiOutlinedInput-root': {
-                bgcolor: '#202327',
+                bgcolor: 'action.hover',
                 borderRadius: 5,
                 '& fieldset': { border: 'none' },
                 '&:hover fieldset': { border: 'none' },
                 '&.Mui-focused fieldset': { border: '1px solid #7B1113' },
               },
               '& .MuiInputBase-input': {
-                color: '#e7e9ea',
+                color: 'text.primary',
                 fontSize: '0.875rem',
                 py: 1,
-                '&::placeholder': { color: '#71767b', opacity: 1 },
+                '&::placeholder': { color: 'text.secondary', opacity: 1 },
               },
             }}
           />
@@ -396,61 +327,61 @@ export default function PasswordResetsPage() {
           <Tab
             label={`All (${allCount})`}
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 0 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 0 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Pending (${pendingCount})`}
             sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 1 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 1 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Approved (${approvedCount})`}
             sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 2 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 2 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Rejected (${rejectedCount})`}
             sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 3 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 3 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Expired (${expiredCount})`}
             sx={{
-              color: tabValue === 4 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 4 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 4 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
         </Tabs>
@@ -460,10 +391,16 @@ export default function PasswordResetsPage() {
       <Box>
         {filteredRequests.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <LockResetIcon sx={{ fontSize: 48, color: '#2f3336', mb: 2 }} />
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
-              No password reset requests found
-            </Typography>
+            {isLoading ? (
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>Loading...</Typography>
+            ) : (
+              <>
+                <LockResetIcon sx={{ fontSize: 48, color: 'divider', mb: 2 }} />
+                <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
+                  No password reset requests found
+                </Typography>
+              </>
+            )}
           </Box>
         ) : (
           filteredRequests.map((request) => (
@@ -471,8 +408,8 @@ export default function PasswordResetsPage() {
               key={request.id}
               sx={{
                 p: 2,
-                borderBottom: '1px solid #2f3336',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                borderBottom: 1, borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -491,7 +428,7 @@ export default function PasswordResetsPage() {
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   {/* User Info */}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: '0.938rem', color: '#e7e9ea' }}>
+                    <Typography sx={{ fontWeight: 700, fontSize: '0.938rem', color: 'text.primary' }}>
                       {request.user.name}
                     </Typography>
                     <Chip
@@ -509,16 +446,16 @@ export default function PasswordResetsPage() {
 
                   {/* Email */}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-                    <EmailIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                    <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+                    <EmailIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                    <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                       {request.user.email}
                     </Typography>
                   </Box>
 
                   {/* District */}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
-                    <PersonIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                    <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+                    <PersonIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                    <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                       {request.user.district}
                     </Typography>
                   </Box>
@@ -526,8 +463,8 @@ export default function PasswordResetsPage() {
                   {/* Time Info */}
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <AccessTimeIcon sx={{ fontSize: 14, color: '#71767b' }} />
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }} title={formatFullTime(request.requestedAt)}>
+                      <AccessTimeIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }} title={formatFullTime(request.requestedAt)}>
                         Requested {formatTime(request.requestedAt)}
                       </Typography>
                     </Box>
@@ -537,7 +474,7 @@ export default function PasswordResetsPage() {
                       </Typography>
                     )}
                     {request.processedAt && (
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         Processed by {request.processedBy} · {formatTime(request.processedAt)}
                       </Typography>
                     )}
@@ -571,6 +508,7 @@ export default function PasswordResetsPage() {
                         startIcon={<CheckCircleIcon />}
                         onClick={() => {
                           setSelectedRequest(request);
+                          setActionType('approve');
                           setApproveDialogOpen(true);
                         }}
                         sx={{
@@ -590,6 +528,7 @@ export default function PasswordResetsPage() {
                         startIcon={<CancelIcon />}
                         onClick={() => {
                           setSelectedRequest(request);
+                          setActionType('reject');
                           setRejectDialogOpen(true);
                         }}
                         sx={{
@@ -611,7 +550,7 @@ export default function PasswordResetsPage() {
                 <IconButton
                   size="small"
                   onClick={(e) => handleMenuOpen(e, request)}
-                  sx={{ color: '#71767b', alignSelf: 'flex-start' }}
+                  sx={{ color: 'text.secondary', alignSelf: 'flex-start' }}
                 >
                   <MoreVertIcon />
                 </IconButton>
@@ -628,8 +567,8 @@ export default function PasswordResetsPage() {
         onClose={handleMenuClose}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 200,
             boxShadow: '0 0 15px rgba(255,255,255,0.2)',
@@ -645,23 +584,25 @@ export default function PasswordResetsPage() {
           }}
           sx={{
             py: 1.5,
-            '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+            '&:hover': { bgcolor: 'action.hover' },
           }}
         >
           <ListItemIcon>
-            <ContentCopyIcon sx={{ color: '#e7e9ea' }} />
+            <ContentCopyIcon sx={{ color: 'text.primary' }} />
           </ListItemIcon>
-          <Typography sx={{ color: '#e7e9ea' }}>Copy email</Typography>
+          <Typography sx={{ color: 'text.primary' }}>Copy email</Typography>
         </MenuItem>
         {selectedRequest?.status === 'pending' && (
           <>
             <MenuItem
               onClick={() => {
+                setActionType('approve');
                 setApproveDialogOpen(true);
+                handleMenuClose();
               }}
               sx={{
                 py: 1.5,
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <ListItemIcon>
@@ -671,11 +612,13 @@ export default function PasswordResetsPage() {
             </MenuItem>
             <MenuItem
               onClick={() => {
+                setActionType('reject');
                 setRejectDialogOpen(true);
+                handleMenuClose();
               }}
               sx={{
                 py: 1.5,
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <ListItemIcon>
@@ -705,25 +648,25 @@ export default function PasswordResetsPage() {
         onClose={() => setApproveDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Approve Password Reset?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.875rem', mb: 2 }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem', mb: 2 }}>
             This will send a password reset link to:
           </Typography>
-          <Box sx={{ p: 2, bgcolor: '#16181c', borderRadius: 2 }}>
-            <Typography sx={{ color: '#e7e9ea', fontWeight: 600 }}>
+          <Box sx={{ p: 2, bgcolor: 'background.paper', borderRadius: 2 }}>
+            <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>
               {selectedRequest?.user.name}
             </Typography>
-            <Typography sx={{ color: '#71767b', fontSize: '0.875rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
               {selectedRequest?.user.email}
             </Typography>
           </Box>
@@ -732,16 +675,16 @@ export default function PasswordResetsPage() {
           <Button
             onClick={() => setApproveDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
           </Button>
           <Button
-            onClick={handleApprove}
+            onClick={handleAction}
             variant="contained"
             sx={{
               bgcolor: '#4CAF50',
@@ -766,18 +709,18 @@ export default function PasswordResetsPage() {
         }}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Reject Password Reset?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.875rem', mb: 2 }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem', mb: 2 }}>
             Please provide a reason for rejecting this request:
           </Typography>
           <TextField
@@ -789,14 +732,14 @@ export default function PasswordResetsPage() {
             onChange={(e) => setRejectionReason(e.target.value)}
             sx={{
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                bgcolor: '#16181c',
-                '& fieldset': { borderColor: '#2f3336' },
-                '&:hover fieldset': { borderColor: '#71767b' },
+                color: 'text.primary',
+                bgcolor: 'background.paper',
+                '& fieldset': { borderColor: 'divider' },
+                '&:hover fieldset': { borderColor: 'text.secondary' },
                 '&.Mui-focused fieldset': { borderColor: '#7B1113' },
               },
               '& .MuiInputBase-input::placeholder': {
-                color: '#71767b',
+                color: 'text.secondary',
                 opacity: 1,
               },
             }}
@@ -809,16 +752,16 @@ export default function PasswordResetsPage() {
               setRejectionReason('');
             }}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
           </Button>
           <Button
-            onClick={handleReject}
+            onClick={handleAction}
             variant="contained"
             disabled={!rejectionReason.trim()}
             sx={{
@@ -838,3 +781,6 @@ export default function PasswordResetsPage() {
     </Box>
   );
 }
+
+
+

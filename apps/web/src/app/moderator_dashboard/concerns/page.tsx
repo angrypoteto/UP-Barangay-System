@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
@@ -21,6 +21,8 @@ import DialogActions from '@mui/material/DialogActions';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import Select from '@mui/material/Select';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import SearchIcon from '@mui/icons-material/Search';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
@@ -31,9 +33,13 @@ import AutorenewIcon from '@mui/icons-material/Autorenew';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
 import FlagIcon from '@mui/icons-material/Flag';
+import { createClient } from '@/lib/supabase/client';
+import { dbStatusToUI, uiStatusToDB } from '@/lib/utils/statusHelpers';
+
+const supabase = createClient();
 
 interface Concern {
-  id: number;
+  id: string;
   title: string;
   description: string;
   category: string;
@@ -49,81 +55,15 @@ interface Concern {
   responses: number;
 }
 
-const mockConcerns: Concern[] = [
-  {
-    id: 1,
-    title: 'Streetlight not working near Area 2',
-    description: 'The streetlight near the covered court in Area 2 has been broken for 3 days.',
-    category: 'Infrastructure',
-    status: 'open',
-    priority: 'high',
-    location: 'Area 2, Near Covered Court',
-    author: { name: 'Juan Dela Cruz', avatar: null },
-    createdAt: '2025-12-01T05:30:00',
-    updatedAt: '2025-12-01T05:30:00',
-    responses: 2,
-  },
-  {
-    id: 2,
-    title: 'Stray dogs in Area 5',
-    description: 'Multiple stray dogs have been roaming around Area 5. They have become aggressive.',
-    category: 'Public Safety',
-    status: 'in_progress',
-    priority: 'urgent',
-    location: 'Area 5, Main Road',
-    author: { name: 'Maria Santos', avatar: null },
-    createdAt: '2025-11-30T14:00:00',
-    updatedAt: '2025-12-01T09:00:00',
-    responses: 5,
-  },
-  {
-    id: 3,
-    title: 'Garbage collection delayed',
-    description: 'Garbage has not been collected for 2 days in our area.',
-    category: 'Sanitation',
-    status: 'resolved',
-    priority: 'normal',
-    location: 'Area 8',
-    author: { name: 'Pedro Garcia', avatar: null },
-    createdAt: '2025-11-29T08:00:00',
-    updatedAt: '2025-11-30T16:00:00',
-    responses: 3,
-  },
-  {
-    id: 4,
-    title: 'Noisy construction at night',
-    description: 'Construction work happening past 10 PM disturbing residents.',
-    category: 'Noise Complaint',
-    status: 'open',
-    priority: 'normal',
-    location: 'Area 12',
-    author: { name: 'Ana Reyes', avatar: null },
-    createdAt: '2025-12-01T07:00:00',
-    updatedAt: '2025-12-01T07:00:00',
-    responses: 0,
-  },
-  {
-    id: 5,
-    title: 'Pothole on main road',
-    description: 'Large pothole causing accidents near the barangay hall.',
-    category: 'Infrastructure',
-    status: 'in_progress',
-    priority: 'high',
-    location: 'Main Road, Near Barangay Hall',
-    author: { name: 'Carlos Mendoza', avatar: null },
-    createdAt: '2025-11-28T10:00:00',
-    updatedAt: '2025-12-01T08:00:00',
-    responses: 8,
-  },
-];
-
+// The concerns table stores display-facing status labels; the UI works in
+// slugs. Same mapping the admin concerns page uses.
 const getStatusColor = (status: string) => {
   switch (status) {
     case 'open': return '#2196F3';
     case 'in_progress': return '#FF9800';
     case 'resolved': return '#4CAF50';
-    case 'closed': return '#71767b';
-    default: return '#71767b';
+    case 'closed': return 'text.secondary';
+    default: return 'text.secondary';
   }
 };
 
@@ -141,8 +81,8 @@ const getPriorityColor = (priority: string) => {
     case 'urgent': return '#F44336';
     case 'high': return '#FF9800';
     case 'normal': return '#2196F3';
-    case 'low': return '#71767b';
-    default: return '#71767b';
+    case 'low': return 'text.secondary';
+    default: return 'text.secondary';
   }
 };
 
@@ -154,11 +94,53 @@ const formatDate = (dateString: string) => {
 export default function ModeratorConcernsPage() {
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [concerns, setConcerns] = useState(mockConcerns);
+  const [concerns, setConcerns] = useState<Concern[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
   const [selectedConcern, setSelectedConcern] = useState<Concern | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState<string>('');
+
+  const fetchConcerns = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+
+    const { data, error } = await supabase
+      .from('concerns')
+      .select('*, user_profiles(full_name, avatar_url, address_area)')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setLoadError('Could not load concerns. Please try again.');
+      setIsLoading(false);
+      return;
+    }
+
+    setConcerns(
+      (data || []).map((c) => ({
+        id: String(c.id),
+        title: c.title,
+        description: c.description,
+        category: c.category || 'Uncategorised',
+        status: dbStatusToUI(c.status),
+        priority: (c.priority?.toLowerCase() as Concern['priority']) || 'normal',
+        location: c.user_profiles?.address_area || 'N/A',
+        author: {
+          name: c.user_profiles?.full_name || 'Unknown',
+          avatar: c.user_profiles?.avatar_url || null,
+        },
+        createdAt: c.created_at,
+        updatedAt: c.updated_at || c.created_at,
+        responses: 0,
+      }))
+    );
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchConcerns();
+  }, [fetchConcerns]);
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, concern: Concern) => {
     setMenuAnchorEl(event.currentTarget);
@@ -169,15 +151,24 @@ export default function ModeratorConcernsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleStatusChange = () => {
+  const handleStatusChange = async () => {
     if (selectedConcern && newStatus) {
-      setConcerns(prev =>
-        prev.map(c =>
-          c.id === selectedConcern.id
-            ? { ...c, status: newStatus as Concern['status'], updatedAt: new Date().toISOString() }
-            : c
-        )
-      );
+      const { error } = await supabase
+        .from('concerns')
+        .update({ status: uiStatusToDB(newStatus), updated_at: new Date().toISOString() })
+        .eq('id', Number(selectedConcern.id));
+
+      if (error) {
+        setLoadError('Could not update the status. Please try again.');
+      } else {
+        setConcerns(prev =>
+          prev.map(c =>
+            c.id === selectedConcern.id
+              ? { ...c, status: newStatus as Concern['status'], updatedAt: new Date().toISOString() }
+              : c
+          )
+        );
+      }
     }
     setStatusDialogOpen(false);
     setNewStatus('');
@@ -204,22 +195,22 @@ export default function ModeratorConcernsPage() {
           top: 0,
           bgcolor: 'rgba(0, 0, 0, 0.85)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
           zIndex: 100,
           px: 2,
           py: 1.5,
         }}
       >
-        <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: '#e7e9ea' }}>
+        <Typography sx={{ fontSize: '1.25rem', fontWeight: 700, color: 'text.primary' }}>
           Concerns
         </Typography>
-        <Typography sx={{ fontSize: '0.8125rem', color: '#71767b' }}>
+        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
           Review and moderate resident concerns
         </Typography>
       </Box>
 
       {/* Search */}
-      <Box sx={{ p: 2, borderBottom: '1px solid #2f3336' }}>
+      <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <TextField
           fullWidth
           placeholder="Search concerns..."
@@ -228,17 +219,17 @@ export default function ModeratorConcernsPage() {
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
-                <SearchIcon sx={{ color: '#71767b' }} />
+                <SearchIcon sx={{ color: 'text.secondary' }} />
               </InputAdornment>
             ),
           }}
           sx={{
             '& .MuiOutlinedInput-root': {
-              bgcolor: '#16181c',
+              bgcolor: 'background.default',
               borderRadius: 7.5,
-              color: '#e7e9ea',
+              color: 'text.primary',
               '& fieldset': { borderColor: 'transparent' },
-              '&:hover fieldset': { borderColor: '#2f3336' },
+              '&:hover fieldset': { borderColor: 'divider' },
               '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
             },
           }}
@@ -252,15 +243,15 @@ export default function ModeratorConcernsPage() {
         variant="scrollable"
         scrollButtons="auto"
         sx={{
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
           '& .MuiTab-root': {
-            color: '#71767b',
+            color: 'text.secondary',
             textTransform: 'none',
             fontSize: '0.875rem',
             fontWeight: 500,
             minWidth: 'auto',
             px: 2,
-            '&.Mui-selected': { color: '#e7e9ea' },
+            '&.Mui-selected': { color: 'text.primary' },
           },
           '& .MuiTabs-indicator': { bgcolor: '#1d9bf0' },
         }}
@@ -272,12 +263,41 @@ export default function ModeratorConcernsPage() {
       </Tabs>
 
       {/* Concerns List */}
-      {filteredConcerns.map((concern) => (
+      {loadError && (
+        <Box sx={{ p: 3 }}>
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={fetchConcerns}>
+                Retry
+              </Button>
+            }
+          >
+            {loadError}
+          </Alert>
+        </Box>
+      )}
+
+      {isLoading && !loadError && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}>
+          <CircularProgress size={28} />
+        </Box>
+      )}
+
+      {!isLoading && !loadError && filteredConcerns.length === 0 && (
+        <Box sx={{ p: 6, textAlign: 'center' }}>
+          <Typography sx={{ color: 'text.secondary' }}>
+            {searchQuery ? 'No concerns match your search.' : 'No concerns have been submitted yet.'}
+          </Typography>
+        </Box>
+      )}
+
+      {!isLoading && filteredConcerns.map((concern) => (
         <Box
           key={concern.id}
           sx={{
             p: 2,
-            borderBottom: '1px solid #2f3336',
+            borderBottom: 1, borderColor: 'divider',
             '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.03)' },
           }}
         >
@@ -286,7 +306,7 @@ export default function ModeratorConcernsPage() {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: '#2f3336',
+                bgcolor: 'divider',
                 fontSize: '1rem',
               }}
             >
@@ -297,15 +317,15 @@ export default function ModeratorConcernsPage() {
               {/* Header */}
               <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 0.5 }}>
                 <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: '0.938rem', color: '#e7e9ea' }}>
+                  <Typography sx={{ fontWeight: 700, fontSize: '0.938rem', color: 'text.primary' }}>
                     {concern.title}
                   </Typography>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-                    <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+                    <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
                       by {concern.author.name}
                     </Typography>
-                    <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>·</Typography>
-                    <Typography sx={{ color: '#71767b', fontSize: '0.813rem' }}>
+                    <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>·</Typography>
+                    <Typography sx={{ color: 'text.secondary', fontSize: '0.813rem' }}>
                       {formatDate(concern.createdAt)}
                     </Typography>
                   </Box>
@@ -313,7 +333,7 @@ export default function ModeratorConcernsPage() {
                 <IconButton
                   size="small"
                   onClick={(e) => handleMenuOpen(e, concern)}
-                  sx={{ color: '#71767b' }}
+                  sx={{ color: 'text.secondary' }}
                 >
                   <MoreVertIcon />
                 </IconButton>
@@ -349,7 +369,7 @@ export default function ModeratorConcernsPage() {
                   sx={{
                     height: 22,
                     bgcolor: 'rgba(113, 118, 123, 0.2)',
-                    color: '#71767b',
+                    color: 'text.secondary',
                   }}
                 />
               </Box>
@@ -358,7 +378,7 @@ export default function ModeratorConcernsPage() {
               <Typography
                 sx={{
                   fontSize: '0.875rem',
-                  color: '#e7e9ea',
+                  color: 'text.primary',
                   mb: 1,
                   display: '-webkit-box',
                   WebkitLineClamp: 2,
@@ -371,11 +391,11 @@ export default function ModeratorConcernsPage() {
 
               {/* Footer */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#71767b' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
                   <LocationOnIcon sx={{ fontSize: 14 }} />
                   <Typography sx={{ fontSize: '0.75rem' }}>{concern.location}</Typography>
                 </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#71767b' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}>
                   <AccessTimeIcon sx={{ fontSize: 14 }} />
                   <Typography sx={{ fontSize: '0.75rem' }}>
                     Updated {formatDate(concern.updatedAt)}
@@ -400,7 +420,7 @@ export default function ModeratorConcernsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 2,
             minWidth: 180,
           },
@@ -411,10 +431,10 @@ export default function ModeratorConcernsPage() {
             handleMenuClose();
             // View details logic
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <ListItemIcon>
-            <VisibilityIcon sx={{ color: '#e7e9ea', fontSize: 20 }} />
+            <VisibilityIcon sx={{ color: 'text.primary', fontSize: 20 }} />
           </ListItemIcon>
           View Details
         </MenuItem>
@@ -424,16 +444,16 @@ export default function ModeratorConcernsPage() {
             setStatusDialogOpen(true);
             handleMenuClose();
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <ListItemIcon>
-            <EditIcon sx={{ color: '#e7e9ea', fontSize: 20 }} />
+            <EditIcon sx={{ color: 'text.primary', fontSize: 20 }} />
           </ListItemIcon>
           Update Status
         </MenuItem>
         <MenuItem
           onClick={handleMenuClose}
-          sx={{ color: '#FF9800', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: '#FF9800', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <ListItemIcon>
             <FlagIcon sx={{ color: '#FF9800', fontSize: 20 }} />
@@ -449,25 +469,25 @@ export default function ModeratorConcernsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 350,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', borderBottom: '1px solid #2f3336' }}>
+        <DialogTitle sx={{ color: 'text.primary', borderBottom: 1, borderColor: 'divider' }}>
           Update Concern Status
         </DialogTitle>
         <DialogContent sx={{ mt: 2 }}>
           <FormControl fullWidth sx={{ mt: 1 }}>
-            <InputLabel sx={{ color: '#71767b' }}>Status</InputLabel>
+            <InputLabel sx={{ color: 'text.secondary' }}>Status</InputLabel>
             <Select
               value={newStatus}
               onChange={(e) => setNewStatus(e.target.value)}
               label="Status"
               sx={{
-                color: '#e7e9ea',
-                '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
                 '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
                 '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
               }}
@@ -475,12 +495,11 @@ export default function ModeratorConcernsPage() {
               <MenuItem value="open">Open</MenuItem>
               <MenuItem value="in_progress">In Progress</MenuItem>
               <MenuItem value="resolved">Resolved</MenuItem>
-              <MenuItem value="closed">Closed</MenuItem>
             </Select>
           </FormControl>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setStatusDialogOpen(false)} sx={{ color: '#71767b' }}>
+          <Button onClick={() => setStatusDialogOpen(false)} sx={{ color: 'text.secondary' }}>
             Cancel
           </Button>
           <Button
@@ -495,3 +514,6 @@ export default function ModeratorConcernsPage() {
     </Box>
   );
 }
+
+
+

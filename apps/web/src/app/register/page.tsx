@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
@@ -13,6 +14,8 @@ import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
@@ -26,6 +29,8 @@ import {
   RESIDENCY_TYPES,
   RELATIONSHIPS,
 } from '@barangay/shared';
+import { createClient } from '@/lib/supabase/client';
+import type { Database } from '@barangay/shared';
 
 interface HouseholdMember {
   name: string;
@@ -34,8 +39,42 @@ interface HouseholdMember {
   occupation: string;
 }
 
+/**
+ * The registration form holds enum columns as '' until the resident picks a
+ * value, so each is the column's union widened by the empty string. The submit
+ * handler narrows them back.
+ */
+type Enums = Database['public']['Enums'];
+type OrEmpty<T> = T | '';
+
+interface RegisterFormState {
+  first_name: string;
+  last_name: string;
+  middle_name: string;
+  suffix: OrEmpty<Enums['suffix_type']>;
+  birthdate: string;
+  gender: OrEmpty<Enums['gender_type']>;
+  contact_number: string;
+  email: string;
+  occupation: string;
+  occupation_other: string;
+  sectoral_group: string;
+  sectoral_group_other: string;
+  address_area: string;
+  address_block: string;
+  address_unit: string;
+  residency_type: OrEmpty<Enums['residency_type']>;
+  password: string;
+  confirmPassword: string;
+  agree_terms: boolean;
+  living_with_family: OrEmpty<Enums['living_situation']>;
+  household_count: string;
+}
+
 export default function RegisterPage() {
-  const [formData, setFormData] = useState({
+  const router = useRouter();
+  const supabase = createClient();
+  const [formData, setFormData] = useState<RegisterFormState>({
     first_name: '',
     last_name: '',
     middle_name: '',
@@ -61,6 +100,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [householdMembers, setHouseholdMembers] = useState<HouseholdMember[]>([]);
   const [customHouseholdCount, setCustomHouseholdCount] = useState('');
@@ -136,10 +177,129 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    // TODO: Implement actual registration
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    alert('Registration functionality coming soon!');
+    setError('');
+    setSuccess(false);
+
+    // Validate passwords match
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match.');
+      setIsLoading(false);
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      // Step 1: Create Supabase auth user
+      const { data: authData, error: signUpError } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (signUpError) {
+        if (signUpError.message.includes('already registered')) {
+          setError('An account with this email already exists. Please log in instead.');
+        } else {
+          setError(signUpError.message);
+        }
+        return;
+      }
+
+      if (!authData.user) {
+        setError('Registration failed. Please try again.');
+        return;
+      }
+
+      const userId = authData.user.id;
+
+      // Step 2: Upload valid ID to Supabase Storage (if provided)
+      let validIdUrl: string | null = null;
+      if (uploadedFile) {
+        const fileExt = uploadedFile.name.split('.').pop();
+        const filePath = `valid-ids/${userId}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage
+          .from('user-documents')
+          .upload(filePath, uploadedFile, { upsert: true });
+
+        if (!uploadError) {
+          const { data: urlData } = supabase.storage
+            .from('user-documents')
+            .getPublicUrl(filePath);
+          validIdUrl = urlData.publicUrl;
+        }
+        // Non-fatal: continue registration even if upload fails
+      }
+
+      // Step 3: Insert into user_profiles
+      const householdCount =
+        formData.household_count === 'other'
+          ? parseInt(customHouseholdCount) || 0
+          : parseInt(formData.household_count) || 0;
+
+      const { error: profileError } = await supabase.from('user_profiles').insert({
+        id: userId,
+        email: formData.email,
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        middle_name: formData.middle_name || null,
+        suffix: formData.suffix || null,
+        birthdate: formData.birthdate,
+        gender: formData.gender as Enums['gender_type'],
+        contact_number: formData.contact_number,
+        occupation: formData.occupation,
+        occupation_other: formData.occupation === 'Others' ? formData.occupation_other || null : null,
+        sectoral_group: formData.sectoral_group,
+        sectoral_group_other: formData.sectoral_group === 'Others' ? formData.sectoral_group_other || null : null,
+        address_area: formData.address_area,
+        address_block: formData.address_block,
+        address_unit: formData.address_unit || null,
+        residency_type: formData.residency_type as Enums['residency_type'],
+        living_with: formData.living_with_family || null,
+        household_count: householdCount,
+        valid_id_url: validIdUrl,
+        role: 'USER',
+        is_verified: false,
+        email_notifications: true,
+        avatar_url: null,
+      });
+
+      if (profileError) {
+        setError('Failed to save your profile. Please try again. (' + profileError.message + ')');
+        return;
+      }
+
+      // Step 4: Insert household members
+      if (householdMembers.length > 0) {
+        const membersToInsert = householdMembers
+          .filter((m) => m.name.trim())
+          .map((m) => ({
+            user_id: userId,
+            full_name: m.name,
+            relationship: m.relationship,
+            birthdate: m.birthdate,
+            occupation: m.occupation || null,
+            is_dependent: false,
+          }));
+
+        if (membersToInsert.length > 0) {
+          await supabase.from('family_members').insert(membersToInsert);
+          // Non-fatal: continue even if household insert fails
+        }
+      }
+
+      // Registration complete!
+      setSuccess(true);
+      // Redirect to login after 2 seconds
+      setTimeout(() => router.push('/login'), 2500);
+    } catch {
+      setError('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const SectionHeader = ({ number, title }: { number: number; title: string }) => (
@@ -412,6 +572,18 @@ export default function RegisterPage() {
               Fill out the form below to create your account. Fields marked with * are required.
             </Typography>
           </Box>
+
+          {/* Success/Error Alerts */}
+          {success && (
+            <Alert severity="success" sx={{ mb: 3, borderRadius: 2 }}>
+              🎉 Account created successfully! Redirecting to login...
+            </Alert>
+          )}
+          {error && (
+            <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>
+              {error}
+            </Alert>
+          )}
 
           <Box component="form" onSubmit={handleSubmit}>
           {/* Section 1: Personal Information */}
@@ -1037,7 +1209,11 @@ export default function RegisterPage() {
                 },
               }}
             >
-              {isLoading ? 'Creating...' : 'Create Account'}
+              {isLoading ? (
+                <CircularProgress size={20} sx={{ color: 'white' }} />
+              ) : (
+                'Create Account'
+              )}
             </Button>
             <Button
               component={Link}

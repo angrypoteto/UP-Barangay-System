@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -10,39 +10,23 @@ import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Divider from '@mui/material/Divider';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
-import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import FacebookIcon from '@mui/icons-material/Facebook';
 import Link from 'next/link';
-
 import { createClient } from '@/lib/supabase/client';
-
-// Roles as stored in the live user_profiles.role enum (USER, MODERATOR, ADMIN).
-const ROLE_REDIRECTS: Record<string, string> = {
-  USER: '/user_dashboard',
-  MODERATOR: '/moderator_dashboard',
-  ADMIN: '/admin_dashboard',
-};
 
 export default function LoginPage() {
   const router = useRouter();
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
+  const supabase = createClient();
+
+  const [formData, setFormData] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // Every dashboard "Log out" button sends the user here, so opening the
-  // login page always ends any existing session.
-  useEffect(() => {
-    localStorage.removeItem('mockUser');
-    createClient().auth.signOut().catch(() => {});
-  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -54,42 +38,53 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    
-    try {
-      const supabase = createClient();
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: formData.email.trim(),
-        password: formData.password,
-      });
 
-      if (signInError || !data.user) {
-        setError('Invalid email or password.');
+    try {
+      // Sign in with Supabase Auth
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: formData.email,
+          password: formData.password,
+        });
+
+      if (authError) {
+        if (authError.message.includes('Invalid login credentials')) {
+          setError('Invalid email or password. Please try again.');
+        } else if (authError.message.includes('Email not confirmed')) {
+          setError('Please check your email and confirm your account before logging in.');
+        } else {
+          setError(authError.message);
+        }
         return;
       }
 
+      if (!authData.user) {
+        setError('Login failed. Please try again.');
+        return;
+      }
+
+      // Fetch the user's role from user_profiles
       const { data: profile, error: profileError } = await supabase
         .from('user_profiles')
-        .select('role, full_name')
-        .eq('id', data.user.id)
+        .select('role')
+        .eq('id', authData.user.id)
         .single();
 
       if (profileError || !profile) {
-        await supabase.auth.signOut();
-        setError('Your account has no profile yet. Please contact the barangay administrator.');
+        // Profile doesn't exist yet (edge case) — send to user dashboard as default
+        router.push('/user_dashboard');
         return;
       }
 
-      // Kept for dashboard components that still read the display name from here.
-      localStorage.setItem('mockUser', JSON.stringify({
-        username: data.user.email,
-        role: profile.role,
-        name: profile.full_name,
-      }));
+      // Redirect based on role
+      const roleRedirects: Record<string, string> = {
+        ADMIN: '/admin_dashboard',
+        MODERATOR: '/moderator_dashboard',
+        USER: '/user_dashboard',
+      };
 
-      router.push(ROLE_REDIRECTS[profile.role] ?? '/user_dashboard');
-      router.refresh();
-    } catch {
-      setError('Unable to sign in right now. Please try again.');
+      const redirect = roleRedirects[profile.role] ?? '/user_dashboard';
+      router.push(redirect);
     } finally {
       setIsLoading(false);
     }
@@ -155,9 +150,7 @@ export default function LoginPage() {
               textDecoration: 'none',
               cursor: 'pointer',
               transition: 'opacity 0.2s ease',
-              '&:hover': {
-                opacity: 0.85,
-              },
+              '&:hover': { opacity: 0.85 },
             }}
           >
             <Box
@@ -239,16 +232,10 @@ export default function LoginPage() {
         }}
       >
         <Box sx={{ width: '100%', maxWidth: 400 }}>
-          <Typography
-            variant="h4"
-            sx={{ fontWeight: 700, mb: 1, color: '#1e293b' }}
-          >
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: '#1e293b' }}>
             Sign In
           </Typography>
-          <Typography
-            variant="body2"
-            sx={{ color: 'text.secondary', mb: 3 }}
-          >
+          <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3 }}>
             Please enter your credentials to continue.
           </Typography>
 
@@ -263,22 +250,19 @@ export default function LoginPage() {
             <Box sx={{ mb: 2.5 }}>
               <Typography
                 variant="caption"
-                sx={{
-                  fontWeight: 600,
-                  color: 'text.secondary',
-                  mb: 0.5,
-                  display: 'block',
-                }}
+                sx={{ fontWeight: 600, color: 'text.secondary', mb: 0.5, display: 'block' }}
               >
-                Email
+                Email Address
               </Typography>
               <TextField
                 fullWidth
                 name="email"
-                placeholder="user"
+                type="email"
+                placeholder="juan@example.com"
                 value={formData.email}
                 onChange={handleChange}
                 required
+                disabled={isLoading}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -289,12 +273,8 @@ export default function LoginPage() {
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: 2,
-                    '&:hover fieldset': {
-                      borderColor: '#228B22',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#228B22',
-                    },
+                    '&:hover fieldset': { borderColor: '#228B22' },
+                    '&.Mui-focused fieldset': { borderColor: '#228B22' },
                   },
                 }}
               />
@@ -303,10 +283,7 @@ export default function LoginPage() {
             {/* Password Field */}
             <Box sx={{ mb: 3 }}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, color: 'text.secondary' }}
-                >
+                <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
                   Password
                 </Typography>
                 <Typography
@@ -317,9 +294,7 @@ export default function LoginPage() {
                     color: '#228B22',
                     textDecoration: 'none',
                     fontWeight: 500,
-                    '&:hover': {
-                      textDecoration: 'underline',
-                    },
+                    '&:hover': { textDecoration: 'underline' },
                   }}
                 >
                   Forgot Password?
@@ -333,6 +308,7 @@ export default function LoginPage() {
                 value={formData.password}
                 onChange={handleChange}
                 required
+                disabled={isLoading}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -345,6 +321,7 @@ export default function LoginPage() {
                         onClick={() => setShowPassword(!showPassword)}
                         edge="end"
                         size="small"
+                        disabled={isLoading}
                       >
                         {showPassword ? (
                           <VisibilityOffIcon sx={{ fontSize: 20 }} />
@@ -358,12 +335,8 @@ export default function LoginPage() {
                 sx={{
                   '& .MuiOutlinedInput-root': {
                     borderRadius: 2,
-                    '&:hover fieldset': {
-                      borderColor: '#228B22',
-                    },
-                    '&.Mui-focused fieldset': {
-                      borderColor: '#228B22',
-                    },
+                    '&:hover fieldset': { borderColor: '#228B22' },
+                    '&.Mui-focused fieldset': { borderColor: '#228B22' },
                   },
                 }}
               />
@@ -383,12 +356,14 @@ export default function LoginPage() {
                 backgroundColor: '#228B22',
                 textTransform: 'none',
                 mb: 3,
-                '&:hover': {
-                  backgroundColor: '#1e7b1e',
-                },
+                '&:hover': { backgroundColor: '#1e7b1e' },
               }}
             >
-              {isLoading ? 'Signing in...' : 'Log In'}
+              {isLoading ? (
+                <CircularProgress size={22} sx={{ color: 'white' }} />
+              ) : (
+                'Log In'
+              )}
             </Button>
 
             {/* Divider */}
@@ -403,6 +378,7 @@ export default function LoginPage() {
               <Button
                 variant="outlined"
                 fullWidth
+                disabled={isLoading}
                 startIcon={
                   <svg width="18" height="18" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -418,10 +394,7 @@ export default function LoginPage() {
                   color: 'text.primary',
                   textTransform: 'none',
                   fontWeight: 500,
-                  '&:hover': {
-                    borderColor: 'grey.400',
-                    backgroundColor: 'grey.50',
-                  },
+                  '&:hover': { borderColor: 'grey.400', backgroundColor: 'grey.50' },
                 }}
               >
                 Google
@@ -429,6 +402,7 @@ export default function LoginPage() {
               <Button
                 variant="outlined"
                 fullWidth
+                disabled={isLoading}
                 startIcon={<FacebookIcon sx={{ color: '#1877F2' }} />}
                 sx={{
                   py: 1.25,
@@ -437,10 +411,7 @@ export default function LoginPage() {
                   color: 'text.primary',
                   textTransform: 'none',
                   fontWeight: 500,
-                  '&:hover': {
-                    borderColor: 'grey.400',
-                    backgroundColor: 'grey.50',
-                  },
+                  '&:hover': { borderColor: 'grey.400', backgroundColor: 'grey.50' },
                 }}
               >
                 Facebook
@@ -448,10 +419,7 @@ export default function LoginPage() {
             </Box>
 
             {/* Register Link */}
-            <Typography
-              variant="body2"
-              sx={{ textAlign: 'center', color: 'text.secondary' }}
-            >
+            <Typography variant="body2" sx={{ textAlign: 'center', color: 'text.secondary' }}>
               Don&apos;t have an account?{' '}
               <Typography
                 component={Link}
@@ -461,9 +429,7 @@ export default function LoginPage() {
                   color: '#228B22',
                   textDecoration: 'none',
                   fontWeight: 600,
-                  '&:hover': {
-                    textDecoration: 'underline',
-                  },
+                  '&:hover': { textDecoration: 'underline' },
                 }}
               >
                 Register Resident

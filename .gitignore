@@ -37,7 +37,4 @@ coverage
 
 # Misc
 *.tsbuildinfo
-
-# Env backups
-*.env.local.bak
-.env.local.bak
+.next-check

@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Card from '@mui/material/Card';
-import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
@@ -31,89 +29,12 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import SearchIcon from '@mui/icons-material/Search';
-import FilterListIcon from '@mui/icons-material/FilterList';
-import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import CircularProgress from '@mui/material/CircularProgress';
 import { useRouter } from 'next/navigation';
-
-// Mock announcements data
-const mockAnnouncements = [
-  {
-    id: 1,
-    title: 'Community Christmas Party 2025',
-    content: 'Join us for the annual Christmas celebration at the Barangay Hall on December 20, 2025. There will be games, prizes, and food for everyone! Don\'t miss out on this festive event.',
-    category: 'events',
-    priority: 'high',
-    isPublished: true,
-    isPinned: true,
-    author: 'Admin User',
-    createdAt: '2025-11-28T10:00:00',
-    publishedAt: '2025-11-28T10:30:00',
-    expiresAt: '2025-12-21T00:00:00',
-    viewCount: 1245,
-    targetDistricts: [],
-  },
-  {
-    id: 2,
-    title: 'Water Interruption Notice - Area 5 & 6',
-    content: 'Please be advised that there will be a scheduled water interruption on December 5, 2025 from 8:00 AM to 5:00 PM for maintenance purposes. Kindly store enough water for your needs.',
-    category: 'utilities',
-    priority: 'urgent',
-    isPublished: true,
-    isPinned: false,
-    author: 'Admin User',
-    createdAt: '2025-11-30T08:00:00',
-    publishedAt: '2025-11-30T08:15:00',
-    expiresAt: '2025-12-06T00:00:00',
-    viewCount: 892,
-    targetDistricts: ['Area 5', 'Area 6'],
-  },
-  {
-    id: 3,
-    title: 'New Garbage Collection Schedule',
-    content: 'Starting January 2026, the garbage collection schedule will be updated. Biodegradable: Monday, Wednesday, Friday. Non-biodegradable: Tuesday, Thursday. Special waste: Saturday.',
-    category: 'general',
-    priority: 'normal',
-    isPublished: true,
-    isPinned: false,
-    author: 'Admin User',
-    createdAt: '2025-11-25T14:00:00',
-    publishedAt: '2025-11-25T14:30:00',
-    expiresAt: '2026-01-31T00:00:00',
-    viewCount: 567,
-    targetDistricts: [],
-  },
-  {
-    id: 4,
-    title: 'Barangay Clearance Requirements Update',
-    content: 'For faster processing of barangay clearance, please prepare the following: Valid ID, Proof of residency, 2x2 photo, and the accomplished application form available at the barangay hall.',
-    category: 'services',
-    priority: 'normal',
-    isPublished: false,
-    isPinned: false,
-    author: 'Admin User',
-    createdAt: '2025-11-29T09:00:00',
-    publishedAt: '',
-    expiresAt: '',
-    viewCount: 0,
-    targetDistricts: [],
-  },
-  {
-    id: 5,
-    title: 'Emergency Hotline Numbers',
-    content: 'Save these emergency numbers: Barangay Hall: (02) 8981-XXXX, Police Station: 911, Fire Department: (02) 8426-XXXX, Medical Emergency: (02) 8527-XXXX',
-    category: 'emergency',
-    priority: 'high',
-    isPublished: true,
-    isPinned: true,
-    author: 'Admin User',
-    createdAt: '2025-10-15T10:00:00',
-    publishedAt: '2025-10-15T10:00:00',
-    expiresAt: '',
-    viewCount: 2341,
-    targetDistricts: [],
-  },
-];
-
+import { createClient } from '@/lib/supabase/client';
+import { useEffect, useCallback } from 'react';
+import type { AnnouncementView } from '@/types/views';
+import { getSessionUser } from '@/lib/supabase/session';
 const categories = [
   { value: 'all', label: 'All Categories' },
   { value: 'general', label: 'General' },
@@ -134,7 +55,7 @@ const getPriorityColor = (priority: string) => {
     case 'low':
       return '#4CAF50';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -149,7 +70,7 @@ const getCategoryColor = (category: string) => {
     case 'emergency':
       return '#F44336';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -165,21 +86,68 @@ const formatDate = (dateString: string | null) => {
   });
 };
 
+
 export default function AdminAnnouncementsPage() {
   const router = useRouter();
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<typeof mockAnnouncements[0] | null>(null);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<AnnouncementView | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [announcements, setAnnouncements] = useState(mockAnnouncements);
+  const [announcements, setAnnouncements] = useState<AnnouncementView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newAnnouncement, setNewAnnouncement] = useState({ title: '', content: '', category: 'general', priority: 'normal', isPublished: false, isPinned: false });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const fetchAnnouncements = useCallback(async () => {
+    setIsLoading(true);
+    const { data } = await supabase
+      .from('announcements')
+      .select('*, author:user_profiles(id, full_name)')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      const mapped = data.map((a) => ({
+        id: a.id,
+        title: a.title,
+        content: a.content,
+        category: a.category || 'general',
+        priority: a.priority || 'normal',
+        isPublished: a.is_published || false,
+        isPinned: a.is_pinned || false,
+        author: a.author?.full_name || 'Admin',
+        createdAt: a.created_at,
+        publishedAt: a.published_at,
+        expiresAt: a.expires_at,
+        viewCount: a.view_count || 0,
+        targetDistricts: a.target_districts || [],
+      }));
+      setAnnouncements(mapped);
+    }
+    setIsLoading(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    fetchAnnouncements();
+
+    const channel = supabase.channel('admin_announcements_feed')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
+        fetchAnnouncements();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchAnnouncements, supabase]);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, announcement: typeof mockAnnouncements[0]) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, announcement: AnnouncementView) => {
     setMenuAnchorEl(event.currentTarget);
     setSelectedAnnouncement(announcement);
   };
@@ -188,36 +156,80 @@ export default function AdminAnnouncementsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleTogglePublish = () => {
+  const handleTogglePublish = async () => {
     if (selectedAnnouncement) {
+      const newPublishedState = !selectedAnnouncement.isPublished;
+      const publishedAt = newPublishedState ? new Date().toISOString() : null;
+      
+      // Optimistic update
       setAnnouncements(prev =>
         prev.map(a =>
           a.id === selectedAnnouncement.id
-            ? { ...a, isPublished: !a.isPublished, publishedAt: !a.isPublished ? new Date().toISOString() : '' }
+            ? { ...a, isPublished: newPublishedState, publishedAt: publishedAt }
             : a
         )
       );
+      
+      await supabase.from('announcements')
+        .update({ is_published: newPublishedState, published_at: publishedAt })
+        .eq('id', selectedAnnouncement.id);
     }
     handleMenuClose();
   };
 
-  const handleTogglePin = () => {
+  const handleTogglePin = async () => {
     if (selectedAnnouncement) {
+      const newPinnedState = !selectedAnnouncement.isPinned;
+      
+      // Optimistic update
       setAnnouncements(prev =>
         prev.map(a =>
-          a.id === selectedAnnouncement.id ? { ...a, isPinned: !a.isPinned } : a
+          a.id === selectedAnnouncement.id ? { ...a, isPinned: newPinnedState } : a
         )
       );
+      
+      await supabase.from('announcements')
+        .update({ is_pinned: newPinnedState })
+        .eq('id', selectedAnnouncement.id);
     }
     handleMenuClose();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedAnnouncement) {
+      await supabase.from('announcements').delete().eq('id', selectedAnnouncement.id);
       setAnnouncements(prev => prev.filter(a => a.id !== selectedAnnouncement.id));
     }
     setDeleteDialogOpen(false);
     handleMenuClose();
+  };
+
+  const handleCreateAnnouncement = async (publishImmediately: boolean) => {
+    if (!newAnnouncement.title.trim() || !newAnnouncement.content.trim()) return;
+    setIsSubmitting(true);
+    
+    const user = await getSessionUser();
+    if (user) {
+      const publishedAt = publishImmediately ? new Date().toISOString() : null;
+      
+      const { error } = await supabase.from('announcements').insert({
+        title: newAnnouncement.title,
+        content: newAnnouncement.content,
+        category: newAnnouncement.category,
+        priority: newAnnouncement.priority,
+        is_published: publishImmediately,
+        is_pinned: newAnnouncement.isPinned,
+        published_at: publishedAt,
+        author_id: user.id
+      });
+      
+      if (!error) {
+        setCreateModalOpen(false);
+        setNewAnnouncement({ title: '', content: '', category: 'general', priority: 'normal', isPublished: false, isPinned: false });
+      }
+    }
+    
+    setIsSubmitting(false);
   };
 
   // Filter announcements based on tab, search, and category
@@ -247,21 +259,21 @@ export default function AdminAnnouncementsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+            <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
               Announcements
             </Typography>
             <Button
               variant="contained"
               startIcon={<AddIcon />}
-              onClick={() => router.push('/admin_dashboard/announcements/new')}
+              onClick={() => setCreateModalOpen(true)}
               sx={{
                 bgcolor: '#7B1113',
                 color: '#fff',
@@ -282,14 +294,14 @@ export default function AdminAnnouncementsPage() {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              bgcolor: '#202327',
+              bgcolor: 'action.hover',
               borderRadius: '9999px',
               px: 2,
               py: 1,
               gap: 1,
             }}
           >
-            <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+            <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
             <Box
               component="input"
               placeholder="Search announcements..."
@@ -300,93 +312,133 @@ export default function AdminAnnouncementsPage() {
                 bgcolor: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#e7e9ea',
+                color: 'text.primary',
                 fontSize: '0.938rem',
                 '&::placeholder': {
-                  color: '#71767b',
+                  color: 'text.secondary',
                 },
               }}
             />
           </Box>
         </Box>
 
-        {/* Tabs */}
-        <Tabs
-          value={tabValue}
-          onChange={handleTabChange}
-          variant="fullWidth"
-          sx={{
-            '& .MuiTabs-indicator': {
-              bgcolor: '#7B1113',
-            },
-          }}
-        >
-          <Tab
-            label="All"
+        {/* Tabs and Filter */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider', pr: 2 }}>
+          <Tabs
+            value={tabValue}
+            onChange={(e, val) => setTabValue(val)}
+            variant="scrollable"
+            scrollButtons="auto"
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 0 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Published"
-            sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 1 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Drafts"
-            sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 2 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Pinned"
-            sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 3 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-        </Tabs>
-      </Box>
-
-      {/* Category Filter */}
-      <Box sx={{ px: 2, py: 1.5, display: 'flex', gap: 1, flexWrap: 'wrap', borderBottom: '1px solid #2f3336' }}>
-        {categories.map((cat) => (
-          <Chip
-            key={cat.value}
-            label={cat.label}
-            onClick={() => setCategoryFilter(cat.value)}
-            sx={{
-              bgcolor: categoryFilter === cat.value ? '#7B1113' : '#202327',
-              color: categoryFilter === cat.value ? '#fff' : '#e7e9ea',
-              '&:hover': {
-                bgcolor: categoryFilter === cat.value ? '#9B1315' : '#2f3336',
+              flex: 1,
+              '& .MuiTabs-indicator': {
+                bgcolor: '#7B1113',
               },
             }}
-          />
-        ))}
+          >
+            <Tab
+              label="All"
+              sx={{
+                color: tabValue === 0 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 0 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Published"
+              sx={{
+                color: tabValue === 1 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 1 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Drafts"
+              sx={{
+                color: tabValue === 2 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 2 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Pinned"
+              sx={{
+                color: tabValue === 3 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 3 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+          </Tabs>
+
+          <Box sx={{ ml: 2, display: { xs: 'none', sm: 'block' } }}>
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <Select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                displayEmpty
+                variant="outlined"
+                sx={{
+                  fontSize: '0.875rem',
+                  bgcolor: 'background.paper',
+                  borderRadius: 2,
+                  '& .MuiSelect-select': { py: 0.75, px: 2 },
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
+                  '&.Mui-focused fieldset': { borderColor: '#7B1113' },
+                }}
+              >
+                {categories.map((cat) => (
+                  <MenuItem key={cat.value} value={cat.value} sx={{ fontSize: '0.875rem' }}>
+                    {cat.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </Box>
+
+        {/* Mobile Filter */}
+        <Box sx={{ px: 2, py: 1.5, display: { xs: 'block', sm: 'none' }, borderBottom: 1, borderColor: 'divider' }}>
+          <FormControl size="small" fullWidth>
+            <Select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              displayEmpty
+              variant="outlined"
+              sx={{
+                fontSize: '0.875rem',
+                bgcolor: 'background.paper',
+                borderRadius: 2,
+                '& fieldset': { borderColor: 'divider' },
+              }}
+            >
+              {categories.map((cat) => (
+                <MenuItem key={cat.value} value={cat.value} sx={{ fontSize: '0.875rem' }}>
+                  {cat.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
       </Box>
 
       {/* Announcements List */}
       <Box>
-        {filteredAnnouncements.length === 0 ? (
+        {isLoading ? (
+          <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+            <CircularProgress sx={{ color: '#7B1113' }} />
+          </Box>
+        ) : filteredAnnouncements.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
               No announcements found
             </Typography>
           </Box>
@@ -396,8 +448,8 @@ export default function AdminAnnouncementsPage() {
               key={announcement.id}
               sx={{
                 p: 2,
-                borderBottom: '1px solid #2f3336',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                borderBottom: 1, borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -411,7 +463,7 @@ export default function AdminAnnouncementsPage() {
                       sx={{
                         fontWeight: 700,
                         fontSize: '1rem',
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                         flex: 1,
                       }}
                     >
@@ -420,7 +472,7 @@ export default function AdminAnnouncementsPage() {
                     <IconButton
                       size="small"
                       onClick={(e) => handleMenuOpen(e, announcement)}
-                      sx={{ color: '#71767b' }}
+                      sx={{ color: 'text.secondary' }}
                     >
                       <MoreVertIcon fontSize="small" />
                     </IconButton>
@@ -430,7 +482,7 @@ export default function AdminAnnouncementsPage() {
                   <Typography
                     sx={{
                       fontSize: '0.875rem',
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                       mb: 1.5,
                       display: '-webkit-box',
                       WebkitLineClamp: 2,
@@ -451,9 +503,9 @@ export default function AdminAnnouncementsPage() {
                         height: 24,
                         fontSize: '0.75rem',
                         bgcolor: announcement.isPublished ? 'rgba(76, 175, 80, 0.2)' : 'rgba(113, 118, 123, 0.2)',
-                        color: announcement.isPublished ? '#4CAF50' : '#71767b',
+                        color: announcement.isPublished ? '#4CAF50' : 'text.secondary',
                         '& .MuiChip-icon': {
-                          color: announcement.isPublished ? '#4CAF50' : '#71767b',
+                          color: announcement.isPublished ? '#4CAF50' : 'text.secondary',
                         },
                       }}
                     />
@@ -493,11 +545,11 @@ export default function AdminAnnouncementsPage() {
 
                   {/* Meta Info */}
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       Created: {formatDate(announcement.createdAt)}
                     </Typography>
                     {announcement.publishedAt && (
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         Published: {formatDate(announcement.publishedAt)}
                       </Typography>
                     )}
@@ -506,7 +558,7 @@ export default function AdminAnnouncementsPage() {
                         Expires: {formatDate(announcement.expiresAt)}
                       </Typography>
                     )}
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       👁 {announcement.viewCount.toLocaleString()} views
                     </Typography>
                   </Box>
@@ -524,8 +576,8 @@ export default function AdminAnnouncementsPage() {
         onClose={handleMenuClose}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 2,
             minWidth: 180,
           },
@@ -538,14 +590,14 @@ export default function AdminAnnouncementsPage() {
               router.push(`/admin_dashboard/announcements/${selectedAnnouncement.id}/edit`);
             }
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <EditIcon sx={{ mr: 1.5, fontSize: 20 }} />
           Edit
         </MenuItem>
         <MenuItem
           onClick={handleTogglePublish}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           {selectedAnnouncement?.isPublished ? (
             <>
@@ -561,7 +613,7 @@ export default function AdminAnnouncementsPage() {
         </MenuItem>
         <MenuItem
           onClick={handleTogglePin}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           {selectedAnnouncement?.isPinned ? (
             <>
@@ -592,18 +644,18 @@ export default function AdminAnnouncementsPage() {
         onClose={() => setDeleteDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Delete Announcement?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
             This action cannot be undone. The announcement &quot;{selectedAnnouncement?.title}&quot; will be permanently deleted.
           </Typography>
         </DialogContent>
@@ -611,10 +663,10 @@ export default function AdminAnnouncementsPage() {
           <Button
             onClick={() => setDeleteDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -632,6 +684,132 @@ export default function AdminAnnouncementsPage() {
           >
             Delete
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Create Announcement Dialog */}
+      <Dialog
+        open={createModalOpen}
+        onClose={() => !isSubmitting && setCreateModalOpen(false)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: { borderRadius: 3, p: 1 },
+        }}
+      >
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          Create Announcement
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
+            <TextField
+              label="Title"
+              fullWidth
+              value={newAnnouncement.title}
+              onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            />
+            
+            <TextField
+              label="Content"
+              fullWidth
+              multiline
+              rows={4}
+              value={newAnnouncement.content}
+              onChange={(e) => setNewAnnouncement({ ...newAnnouncement, content: e.target.value })}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            />
+
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              <FormControl fullWidth size="small">
+                <InputLabel>Category</InputLabel>
+                <Select
+                  value={newAnnouncement.category}
+                  label="Category"
+                  onChange={(e) => setNewAnnouncement({ ...newAnnouncement, category: e.target.value })}
+                  sx={{ borderRadius: 2 }}
+                >
+                  {categories.filter(c => c.value !== 'all').map(cat => (
+                    <MenuItem key={cat.value} value={cat.value}>{cat.label}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <FormControl fullWidth size="small">
+                <InputLabel>Priority</InputLabel>
+                <Select
+                  value={newAnnouncement.priority}
+                  label="Priority"
+                  onChange={(e) => setNewAnnouncement({ ...newAnnouncement, priority: e.target.value })}
+                  sx={{ borderRadius: 2 }}
+                >
+                  <MenuItem value="low">Low</MenuItem>
+                  <MenuItem value="normal">Normal</MenuItem>
+                  <MenuItem value="high">High</MenuItem>
+                  <MenuItem value="urgent">Urgent</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
+
+            <FormControlLabel
+              control={
+                <Switch 
+                  checked={newAnnouncement.isPinned} 
+                  onChange={(e) => setNewAnnouncement({ ...newAnnouncement, isPinned: e.target.checked })} 
+                  sx={{
+                    '& .MuiSwitch-switchBase.Mui-checked': { color: '#7B1113' },
+                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#7B1113' },
+                  }}
+                />
+              }
+              label={<Typography sx={{ fontSize: '0.875rem' }}>Pin to top</Typography>}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, pt: 0, justifyContent: 'space-between' }}>
+          <Button
+            onClick={() => setCreateModalOpen(false)}
+            disabled={isSubmitting}
+            sx={{
+              color: 'text.primary',
+              textTransform: 'none',
+              borderRadius: 5,
+              '&:hover': { bgcolor: 'action.hover' },
+            }}
+          >
+            Cancel
+          </Button>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button
+              onClick={() => handleCreateAnnouncement(false)}
+              disabled={isSubmitting || !newAnnouncement.title.trim() || !newAnnouncement.content.trim()}
+              sx={{
+                color: '#7B1113',
+                textTransform: 'none',
+                borderRadius: 5,
+                fontWeight: 600,
+                border: '1px solid #7B1113',
+                '&:hover': { bgcolor: 'rgba(123, 17, 19, 0.04)' },
+              }}
+            >
+              Save as Draft
+            </Button>
+            <Button
+              onClick={() => handleCreateAnnouncement(true)}
+              variant="contained"
+              disabled={isSubmitting || !newAnnouncement.title.trim() || !newAnnouncement.content.trim()}
+              sx={{
+                bgcolor: '#7B1113',
+                color: '#fff',
+                textTransform: 'none',
+                borderRadius: 5,
+                fontWeight: 700,
+                '&:hover': { bgcolor: '#9B1315' },
+              }}
+            >
+              {isSubmitting ? <CircularProgress size={24} color="inherit" /> : 'Publish'}
+            </Button>
+          </Box>
         </DialogActions>
       </Dialog>
     </Box>

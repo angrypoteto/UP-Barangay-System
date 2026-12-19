@@ -9,23 +9,33 @@ import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
 import EmailIcon from '@mui/icons-material/Email';
 import KeyIcon from '@mui/icons-material/Key';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SendIcon from '@mui/icons-material/Send';
-import SecurityIcon from '@mui/icons-material/Security';
+import Alert from '@mui/material/Alert';
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/client';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const supabase = createClient();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    // TODO: Implement actual password reset
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    setError('');
+    
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+
     setIsLoading(false);
-    setIsSubmitted(true);
+    if (error) {
+      setError(error.message);
+    } else {
+      setIsSubmitted(true);
+    }
   };
 
   return (
@@ -229,6 +239,12 @@ export default function ForgotPasswordPage() {
               >
                 Enter the email address or mobile number associated with your account.
               </Typography>
+
+              {error && (
+                <Alert severity="error" sx={{ mb: 3 }}>
+                  {error}
+                </Alert>
+              )}
 
               <Box component="form" onSubmit={handleSubmit}>
                 {/* Email Field */}

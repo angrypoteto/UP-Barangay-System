@@ -28,85 +28,10 @@ import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
-
-// Mock announcements data
-const mockAnnouncements = [
-  {
-    id: 1,
-    title: 'Community Christmas Party 2025',
-    content: 'Join us for the annual Christmas celebration at the Barangay Hall on December 20, 2025. There will be games, prizes, and food for everyone! Don\'t miss out on this festive event.',
-    category: 'events',
-    priority: 'high',
-    isPublished: true,
-    isPinned: true,
-    author: 'Moderator User',
-    createdAt: '2025-11-28T10:00:00',
-    publishedAt: '2025-11-28T10:30:00',
-    expiresAt: '2025-12-21T00:00:00',
-    viewCount: 1245,
-    targetDistricts: [] as string[],
-  },
-  {
-    id: 2,
-    title: 'Water Interruption Notice - Area 5 & 6',
-    content: 'Please be advised that there will be a scheduled water interruption on December 5, 2025 from 8:00 AM to 5:00 PM for maintenance purposes. Kindly store enough water for your needs.',
-    category: 'utilities',
-    priority: 'urgent',
-    isPublished: true,
-    isPinned: false,
-    author: 'Admin User',
-    createdAt: '2025-11-30T08:00:00',
-    publishedAt: '2025-11-30T08:15:00',
-    expiresAt: '2025-12-06T00:00:00',
-    viewCount: 892,
-    targetDistricts: ['Area 5', 'Area 6'],
-  },
-  {
-    id: 3,
-    title: 'New Garbage Collection Schedule',
-    content: 'Starting January 2026, the garbage collection schedule will be updated. Biodegradable: Monday, Wednesday, Friday. Non-biodegradable: Tuesday, Thursday. Special waste: Saturday.',
-    category: 'general',
-    priority: 'normal',
-    isPublished: true,
-    isPinned: false,
-    author: 'Moderator User',
-    createdAt: '2025-11-25T14:00:00',
-    publishedAt: '2025-11-25T14:30:00',
-    expiresAt: '2026-01-31T00:00:00',
-    viewCount: 567,
-    targetDistricts: [] as string[],
-  },
-  {
-    id: 4,
-    title: 'Barangay Clearance Requirements Update',
-    content: 'For faster processing of barangay clearance, please prepare the following: Valid ID, Proof of residency, 2x2 photo, and the accomplished application form available at the barangay hall.',
-    category: 'services',
-    priority: 'normal',
-    isPublished: false,
-    isPinned: false,
-    author: 'Moderator User',
-    createdAt: '2025-11-29T09:00:00',
-    publishedAt: '',
-    expiresAt: '',
-    viewCount: 0,
-    targetDistricts: [] as string[],
-  },
-  {
-    id: 5,
-    title: 'Emergency Hotline Numbers',
-    content: 'Save these emergency numbers: Barangay Hall: (02) 8981-XXXX, Police Station: 911, Fire Department: (02) 8426-XXXX, Medical Emergency: (02) 8527-XXXX',
-    category: 'emergency',
-    priority: 'high',
-    isPublished: true,
-    isPinned: true,
-    author: 'Admin User',
-    createdAt: '2025-10-15T10:00:00',
-    publishedAt: '2025-10-15T10:00:00',
-    expiresAt: '',
-    viewCount: 2341,
-    targetDistricts: [] as string[],
-  },
-];
+import CircularProgress from '@mui/material/CircularProgress';
+import { createClient } from '@/lib/supabase/client';
+import { useEffect, useCallback } from 'react';
+import type { AnnouncementView } from '@/types/views';
 
 const categories = [
   { value: 'all', label: 'All Categories' },
@@ -128,7 +53,7 @@ const getPriorityColor = (priority: string) => {
     case 'low':
       return '#4CAF50';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -143,7 +68,7 @@ const getCategoryColor = (category: string) => {
     case 'emergency':
       return '#F44336';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -160,13 +85,15 @@ const formatDate = (dateString: string | null) => {
 };
 
 export default function ModeratorAnnouncementsPage() {
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<typeof mockAnnouncements[0] | null>(null);
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<AnnouncementView | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [announcements, setAnnouncements] = useState(mockAnnouncements);
+  const [announcements, setAnnouncements] = useState<AnnouncementView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [newAnnouncement, setNewAnnouncement] = useState({
@@ -176,11 +103,43 @@ export default function ModeratorAnnouncementsPage() {
     priority: 'normal',
   });
 
+  const fetchAnnouncements = useCallback(async () => {
+    setIsLoading(true);
+    const { data } = await supabase
+      .from('announcements')
+      .select('*, author:user_profiles(id, full_name)')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      const mapped = data.map((a) => ({
+        id: a.id,
+        title: a.title,
+        content: a.content,
+        category: 'general',
+        priority: 'normal',
+        isPublished: !a.is_archived,
+        isPinned: false,
+        author: a.author?.full_name || 'Moderator',
+        createdAt: a.created_at,
+        publishedAt: !a.is_archived ? a.created_at : null,
+        expiresAt: a.expires_at,
+        viewCount: 0,
+        targetDistricts: [],
+      }));
+      setAnnouncements(mapped);
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchAnnouncements();
+  }, [fetchAnnouncements]);
+
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, announcement: typeof mockAnnouncements[0]) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, announcement: AnnouncementView) => {
     setMenuAnchorEl(event.currentTarget);
     setSelectedAnnouncement(announcement);
   };
@@ -189,12 +148,14 @@ export default function ModeratorAnnouncementsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleTogglePublish = () => {
+  const handleTogglePublish = async () => {
     if (selectedAnnouncement) {
+      const newArchivedState = selectedAnnouncement.isPublished;
+      await supabase.from('announcements').update({ is_archived: newArchivedState }).eq('id', selectedAnnouncement.id);
       setAnnouncements(prev =>
         prev.map(a =>
           a.id === selectedAnnouncement.id
-            ? { ...a, isPublished: !a.isPublished, publishedAt: !a.isPublished ? new Date().toISOString() : '' }
+            ? { ...a, isPublished: !newArchivedState, publishedAt: !newArchivedState ? new Date().toISOString() : '' }
             : a
         )
       );
@@ -213,42 +174,59 @@ export default function ModeratorAnnouncementsPage() {
     handleMenuClose();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedAnnouncement) {
+      await supabase.from('announcements').delete().eq('id', selectedAnnouncement.id);
       setAnnouncements(prev => prev.filter(a => a.id !== selectedAnnouncement.id));
     }
     setDeleteDialogOpen(false);
     handleMenuClose();
   };
 
-  const handleCreateAnnouncement = () => {
+  const handleCreateAnnouncement = async () => {
     if (newAnnouncement.title.trim() && newAnnouncement.content.trim()) {
-      const newId = Math.max(...announcements.map(a => a.id)) + 1;
-      setAnnouncements(prev => [
-        {
-          id: newId,
-          title: newAnnouncement.title,
-          content: newAnnouncement.content,
-          category: newAnnouncement.category,
-          priority: newAnnouncement.priority,
-          isPublished: false,
-          isPinned: false,
-          author: 'Moderator User',
-          createdAt: new Date().toISOString(),
-          publishedAt: '',
-          expiresAt: '',
-          viewCount: 0,
-          targetDistricts: [],
-        },
-        ...prev,
-      ]);
+      const { data: userAuth } = await supabase.auth.getUser();
+      const user = userAuth?.user;
+      
+      const { data, error } = await supabase.from('announcements').insert({
+        title: newAnnouncement.title,
+        content: newAnnouncement.content,
+        author_id: user!.id,
+        is_archived: false,
+      }).select('*, author:user_profiles(id, full_name)').single();
+      
+      if (data && !error) {
+        setAnnouncements(prev => [
+          {
+            id: data.id,
+            title: data.title,
+            content: data.content,
+            category: 'general',
+            priority: 'normal',
+            isPublished: true,
+            isPinned: false,
+            author: data.author?.full_name || 'Moderator User',
+            createdAt: data.created_at,
+            publishedAt: data.created_at,
+            expiresAt: data.expires_at,
+            viewCount: 0,
+            targetDistricts: [],
+          },
+          ...prev,
+        ]);
+      }
       setNewAnnouncement({ title: '', content: '', category: 'general', priority: 'normal' });
       setCreateDialogOpen(false);
     }
   };
 
-  const handleEditAnnouncement = () => {
+  const handleEditAnnouncement = async () => {
     if (selectedAnnouncement && newAnnouncement.title.trim() && newAnnouncement.content.trim()) {
+      await supabase.from('announcements').update({
+        title: newAnnouncement.title,
+        content: newAnnouncement.content,
+      }).eq('id', selectedAnnouncement.id);
+      
       setAnnouncements(prev =>
         prev.map(a =>
           a.id === selectedAnnouncement.id
@@ -256,8 +234,6 @@ export default function ModeratorAnnouncementsPage() {
                 ...a,
                 title: newAnnouncement.title,
                 content: newAnnouncement.content,
-                category: newAnnouncement.category,
-                priority: newAnnouncement.priority,
               }
             : a
         )
@@ -310,16 +286,16 @@ export default function ModeratorAnnouncementsPage() {
           bgcolor: 'rgba(0, 0, 0, 0.85)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Announcements
               </Typography>
-              <Typography sx={{ fontSize: '0.8125rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
                 Create and manage announcements
               </Typography>
             </Box>
@@ -347,14 +323,14 @@ export default function ModeratorAnnouncementsPage() {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              bgcolor: '#202327',
+              bgcolor: 'background.paper',
               borderRadius: '9999px',
               px: 2,
               py: 1,
               gap: 1,
             }}
           >
-            <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+            <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
             <Box
               component="input"
               placeholder="Search announcements..."
@@ -365,93 +341,133 @@ export default function ModeratorAnnouncementsPage() {
                 bgcolor: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#e7e9ea',
+                color: 'text.primary',
                 fontSize: '0.938rem',
                 '&::placeholder': {
-                  color: '#71767b',
+                  color: 'text.secondary',
                 },
               }}
             />
           </Box>
         </Box>
 
-        {/* Tabs */}
-        <Tabs
-          value={tabValue}
-          onChange={handleTabChange}
-          variant="fullWidth"
-          sx={{
-            '& .MuiTabs-indicator': {
-              bgcolor: '#1d9bf0',
-            },
-          }}
-        >
-          <Tab
-            label="All"
+        {/* Tabs and Filter */}
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 1, borderColor: 'divider', pr: 2 }}>
+          <Tabs
+            value={tabValue}
+            onChange={handleTabChange}
+            variant="scrollable"
+            scrollButtons="auto"
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 0 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Published"
-            sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 1 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Drafts"
-            sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 2 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-          <Tab
-            label="Pinned"
-            sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
-              textTransform: 'none',
-              fontWeight: tabValue === 3 ? 700 : 400,
-              fontSize: '0.875rem',
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-            }}
-          />
-        </Tabs>
-      </Box>
-
-      {/* Category Filter */}
-      <Box sx={{ px: 2, py: 1.5, display: 'flex', gap: 1, flexWrap: 'wrap', borderBottom: '1px solid #2f3336' }}>
-        {categories.map((cat) => (
-          <Chip
-            key={cat.value}
-            label={cat.label}
-            onClick={() => setCategoryFilter(cat.value)}
-            sx={{
-              bgcolor: categoryFilter === cat.value ? '#1d9bf0' : '#202327',
-              color: categoryFilter === cat.value ? '#fff' : '#e7e9ea',
-              '&:hover': {
-                bgcolor: categoryFilter === cat.value ? '#1a8cd8' : '#2f3336',
+              flex: 1,
+              '& .MuiTabs-indicator': {
+                bgcolor: '#1d9bf0',
               },
             }}
-          />
-        ))}
+          >
+            <Tab
+              label="All"
+              sx={{
+                color: tabValue === 0 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 0 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Published"
+              sx={{
+                color: tabValue === 1 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 1 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Drafts"
+              sx={{
+                color: tabValue === 2 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 2 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+            <Tab
+              label="Pinned"
+              sx={{
+                color: tabValue === 3 ? 'text.primary' : 'text.secondary',
+                textTransform: 'none',
+                fontWeight: tabValue === 3 ? 700 : 400,
+                fontSize: '0.875rem',
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            />
+          </Tabs>
+
+          <Box sx={{ ml: 2, display: { xs: 'none', sm: 'block' } }}>
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <Select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                displayEmpty
+                variant="outlined"
+                sx={{
+                  fontSize: '0.875rem',
+                  bgcolor: 'background.paper',
+                  borderRadius: 2,
+                  '& .MuiSelect-select': { py: 0.75, px: 2 },
+                  '& fieldset': { borderColor: 'divider' },
+                  '&:hover fieldset': { borderColor: 'text.secondary' },
+                  '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
+                }}
+              >
+                {categories.map((cat) => (
+                  <MenuItem key={cat.value} value={cat.value} sx={{ fontSize: '0.875rem' }}>
+                    {cat.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </Box>
+
+        {/* Mobile Filter */}
+        <Box sx={{ px: 2, py: 1.5, display: { xs: 'block', sm: 'none' }, borderBottom: 1, borderColor: 'divider' }}>
+          <FormControl size="small" fullWidth>
+            <Select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              displayEmpty
+              variant="outlined"
+              sx={{
+                fontSize: '0.875rem',
+                bgcolor: 'background.paper',
+                borderRadius: 2,
+                '& fieldset': { borderColor: 'divider' },
+              }}
+            >
+              {categories.map((cat) => (
+                <MenuItem key={cat.value} value={cat.value} sx={{ fontSize: '0.875rem' }}>
+                  {cat.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
       </Box>
 
       {/* Announcements List */}
       <Box>
-        {filteredAnnouncements.length === 0 ? (
+        {isLoading ? (
+          <Box sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
+            <CircularProgress sx={{ color: '#1d9bf0' }} />
+          </Box>
+        ) : filteredAnnouncements.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
               No announcements found
             </Typography>
           </Box>
@@ -461,8 +477,8 @@ export default function ModeratorAnnouncementsPage() {
               key={announcement.id}
               sx={{
                 p: 2,
-                borderBottom: '1px solid #2f3336',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                borderBottom: 1, borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -476,7 +492,7 @@ export default function ModeratorAnnouncementsPage() {
                       sx={{
                         fontWeight: 700,
                         fontSize: '1rem',
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                         flex: 1,
                       }}
                     >
@@ -485,7 +501,7 @@ export default function ModeratorAnnouncementsPage() {
                     <IconButton
                       size="small"
                       onClick={(e) => handleMenuOpen(e, announcement)}
-                      sx={{ color: '#71767b' }}
+                      sx={{ color: 'text.secondary' }}
                     >
                       <MoreVertIcon fontSize="small" />
                     </IconButton>
@@ -495,7 +511,7 @@ export default function ModeratorAnnouncementsPage() {
                   <Typography
                     sx={{
                       fontSize: '0.875rem',
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                       mb: 1.5,
                       display: '-webkit-box',
                       WebkitLineClamp: 2,
@@ -516,9 +532,9 @@ export default function ModeratorAnnouncementsPage() {
                         height: 24,
                         fontSize: '0.75rem',
                         bgcolor: announcement.isPublished ? 'rgba(76, 175, 80, 0.2)' : 'rgba(113, 118, 123, 0.2)',
-                        color: announcement.isPublished ? '#4CAF50' : '#71767b',
+                        color: announcement.isPublished ? '#4CAF50' : 'text.secondary',
                         '& .MuiChip-icon': {
-                          color: announcement.isPublished ? '#4CAF50' : '#71767b',
+                          color: announcement.isPublished ? '#4CAF50' : 'text.secondary',
                         },
                       }}
                     />
@@ -558,18 +574,18 @@ export default function ModeratorAnnouncementsPage() {
 
                   {/* Meta Info */}
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       By: {announcement.author}
                     </Typography>
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       Created: {formatDate(announcement.createdAt)}
                     </Typography>
                     {announcement.publishedAt && (
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         Published: {formatDate(announcement.publishedAt)}
                       </Typography>
                     )}
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       👁 {announcement.viewCount.toLocaleString()} views
                     </Typography>
                   </Box>
@@ -588,7 +604,7 @@ export default function ModeratorAnnouncementsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 2,
             minWidth: 180,
           },
@@ -596,14 +612,14 @@ export default function ModeratorAnnouncementsPage() {
       >
         <MenuItem
           onClick={openEditDialog}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <EditIcon sx={{ mr: 1.5, fontSize: 20 }} />
           Edit
         </MenuItem>
         <MenuItem
           onClick={handleTogglePublish}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           {selectedAnnouncement?.isPublished ? (
             <>
@@ -619,7 +635,7 @@ export default function ModeratorAnnouncementsPage() {
         </MenuItem>
         <MenuItem
           onClick={handleTogglePin}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           {selectedAnnouncement?.isPinned ? (
             <>
@@ -653,14 +669,14 @@ export default function ModeratorAnnouncementsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           Create New Announcement
-          <IconButton onClick={() => setCreateDialogOpen(false)} sx={{ color: '#71767b' }}>
+          <IconButton onClick={() => setCreateDialogOpen(false)} sx={{ color: 'text.secondary' }}>
             <CloseIcon />
           </IconButton>
         </DialogTitle>
@@ -674,12 +690,12 @@ export default function ModeratorAnnouncementsPage() {
               mt: 1,
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
               '& .MuiInputLabel-root.Mui-focused': { color: '#1d9bf0' },
             }}
           />
@@ -693,69 +709,69 @@ export default function ModeratorAnnouncementsPage() {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
               '& .MuiInputLabel-root.Mui-focused': { color: '#1d9bf0' },
             }}
           />
           <Box sx={{ display: 'flex', gap: 2 }}>
             <FormControl fullWidth sx={{ mb: 2 }}>
-              <InputLabel sx={{ color: '#71767b' }}>Category</InputLabel>
+              <InputLabel sx={{ color: 'text.secondary' }}>Category</InputLabel>
               <Select
                 value={newAnnouncement.category}
                 label="Category"
                 onChange={(e) => setNewAnnouncement(prev => ({ ...prev, category: e.target.value }))}
                 sx={{
-                  color: '#e7e9ea',
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
+                  color: 'text.primary',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
                   '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
                   '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
-                  '& .MuiSvgIcon-root': { color: '#71767b' },
+                  '& .MuiSvgIcon-root': { color: 'text.secondary' },
                 }}
                 MenuProps={{
                   PaperProps: {
-                    sx: { bgcolor: '#16181c', border: '1px solid #2f3336' },
+                    sx: { bgcolor: 'background.default', border: 1, borderColor: 'divider' },
                   },
                 }}
               >
-                <MenuItem value="general" sx={{ color: '#e7e9ea' }}>General</MenuItem>
-                <MenuItem value="events" sx={{ color: '#e7e9ea' }}>Events</MenuItem>
-                <MenuItem value="utilities" sx={{ color: '#e7e9ea' }}>Utilities</MenuItem>
-                <MenuItem value="services" sx={{ color: '#e7e9ea' }}>Services</MenuItem>
-                <MenuItem value="emergency" sx={{ color: '#e7e9ea' }}>Emergency</MenuItem>
+                <MenuItem value="general" sx={{ color: 'text.primary' }}>General</MenuItem>
+                <MenuItem value="events" sx={{ color: 'text.primary' }}>Events</MenuItem>
+                <MenuItem value="utilities" sx={{ color: 'text.primary' }}>Utilities</MenuItem>
+                <MenuItem value="services" sx={{ color: 'text.primary' }}>Services</MenuItem>
+                <MenuItem value="emergency" sx={{ color: 'text.primary' }}>Emergency</MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth sx={{ mb: 2 }}>
-              <InputLabel sx={{ color: '#71767b' }}>Priority</InputLabel>
+              <InputLabel sx={{ color: 'text.secondary' }}>Priority</InputLabel>
               <Select
                 value={newAnnouncement.priority}
                 label="Priority"
                 onChange={(e) => setNewAnnouncement(prev => ({ ...prev, priority: e.target.value }))}
                 sx={{
-                  color: '#e7e9ea',
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
+                  color: 'text.primary',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
                   '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
                   '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
-                  '& .MuiSvgIcon-root': { color: '#71767b' },
+                  '& .MuiSvgIcon-root': { color: 'text.secondary' },
                 }}
                 MenuProps={{
                   PaperProps: {
-                    sx: { bgcolor: '#16181c', border: '1px solid #2f3336' },
+                    sx: { bgcolor: 'background.default', border: 1, borderColor: 'divider' },
                   },
                 }}
               >
-                <MenuItem value="low" sx={{ color: '#e7e9ea' }}>Low</MenuItem>
-                <MenuItem value="normal" sx={{ color: '#e7e9ea' }}>Normal</MenuItem>
-                <MenuItem value="high" sx={{ color: '#e7e9ea' }}>High</MenuItem>
-                <MenuItem value="urgent" sx={{ color: '#e7e9ea' }}>Urgent</MenuItem>
+                <MenuItem value="low" sx={{ color: 'text.primary' }}>Low</MenuItem>
+                <MenuItem value="normal" sx={{ color: 'text.primary' }}>Normal</MenuItem>
+                <MenuItem value="high" sx={{ color: 'text.primary' }}>High</MenuItem>
+                <MenuItem value="urgent" sx={{ color: 'text.primary' }}>Urgent</MenuItem>
               </Select>
             </FormControl>
           </Box>
-          <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+          <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
             Note: Announcements are saved as drafts. You can publish them later.
           </Typography>
         </DialogContent>
@@ -763,10 +779,10 @@ export default function ModeratorAnnouncementsPage() {
           <Button
             onClick={() => setCreateDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -798,14 +814,14 @@ export default function ModeratorAnnouncementsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           Edit Announcement
-          <IconButton onClick={() => setEditDialogOpen(false)} sx={{ color: '#71767b' }}>
+          <IconButton onClick={() => setEditDialogOpen(false)} sx={{ color: 'text.secondary' }}>
             <CloseIcon />
           </IconButton>
         </DialogTitle>
@@ -819,12 +835,12 @@ export default function ModeratorAnnouncementsPage() {
               mt: 1,
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
               '& .MuiInputLabel-root.Mui-focused': { color: '#1d9bf0' },
             }}
           />
@@ -838,65 +854,65 @@ export default function ModeratorAnnouncementsPage() {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                color: '#e7e9ea',
-                '& fieldset': { borderColor: '#2f3336' },
+                color: 'text.primary',
+                '& fieldset': { borderColor: 'divider' },
                 '&:hover fieldset': { borderColor: '#1d9bf0' },
                 '&.Mui-focused fieldset': { borderColor: '#1d9bf0' },
               },
-              '& .MuiInputLabel-root': { color: '#71767b' },
+              '& .MuiInputLabel-root': { color: 'text.secondary' },
               '& .MuiInputLabel-root.Mui-focused': { color: '#1d9bf0' },
             }}
           />
           <Box sx={{ display: 'flex', gap: 2 }}>
             <FormControl fullWidth sx={{ mb: 2 }}>
-              <InputLabel sx={{ color: '#71767b' }}>Category</InputLabel>
+              <InputLabel sx={{ color: 'text.secondary' }}>Category</InputLabel>
               <Select
                 value={newAnnouncement.category}
                 label="Category"
                 onChange={(e) => setNewAnnouncement(prev => ({ ...prev, category: e.target.value }))}
                 sx={{
-                  color: '#e7e9ea',
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
+                  color: 'text.primary',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
                   '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
                   '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
-                  '& .MuiSvgIcon-root': { color: '#71767b' },
+                  '& .MuiSvgIcon-root': { color: 'text.secondary' },
                 }}
                 MenuProps={{
                   PaperProps: {
-                    sx: { bgcolor: '#16181c', border: '1px solid #2f3336' },
+                    sx: { bgcolor: 'background.default', border: 1, borderColor: 'divider' },
                   },
                 }}
               >
-                <MenuItem value="general" sx={{ color: '#e7e9ea' }}>General</MenuItem>
-                <MenuItem value="events" sx={{ color: '#e7e9ea' }}>Events</MenuItem>
-                <MenuItem value="utilities" sx={{ color: '#e7e9ea' }}>Utilities</MenuItem>
-                <MenuItem value="services" sx={{ color: '#e7e9ea' }}>Services</MenuItem>
-                <MenuItem value="emergency" sx={{ color: '#e7e9ea' }}>Emergency</MenuItem>
+                <MenuItem value="general" sx={{ color: 'text.primary' }}>General</MenuItem>
+                <MenuItem value="events" sx={{ color: 'text.primary' }}>Events</MenuItem>
+                <MenuItem value="utilities" sx={{ color: 'text.primary' }}>Utilities</MenuItem>
+                <MenuItem value="services" sx={{ color: 'text.primary' }}>Services</MenuItem>
+                <MenuItem value="emergency" sx={{ color: 'text.primary' }}>Emergency</MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth sx={{ mb: 2 }}>
-              <InputLabel sx={{ color: '#71767b' }}>Priority</InputLabel>
+              <InputLabel sx={{ color: 'text.secondary' }}>Priority</InputLabel>
               <Select
                 value={newAnnouncement.priority}
                 label="Priority"
                 onChange={(e) => setNewAnnouncement(prev => ({ ...prev, priority: e.target.value }))}
                 sx={{
-                  color: '#e7e9ea',
-                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
+                  color: 'text.primary',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
                   '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
                   '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#1d9bf0' },
-                  '& .MuiSvgIcon-root': { color: '#71767b' },
+                  '& .MuiSvgIcon-root': { color: 'text.secondary' },
                 }}
                 MenuProps={{
                   PaperProps: {
-                    sx: { bgcolor: '#16181c', border: '1px solid #2f3336' },
+                    sx: { bgcolor: 'background.default', border: 1, borderColor: 'divider' },
                   },
                 }}
               >
-                <MenuItem value="low" sx={{ color: '#e7e9ea' }}>Low</MenuItem>
-                <MenuItem value="normal" sx={{ color: '#e7e9ea' }}>Normal</MenuItem>
-                <MenuItem value="high" sx={{ color: '#e7e9ea' }}>High</MenuItem>
-                <MenuItem value="urgent" sx={{ color: '#e7e9ea' }}>Urgent</MenuItem>
+                <MenuItem value="low" sx={{ color: 'text.primary' }}>Low</MenuItem>
+                <MenuItem value="normal" sx={{ color: 'text.primary' }}>Normal</MenuItem>
+                <MenuItem value="high" sx={{ color: 'text.primary' }}>High</MenuItem>
+                <MenuItem value="urgent" sx={{ color: 'text.primary' }}>Urgent</MenuItem>
               </Select>
             </FormControl>
           </Box>
@@ -905,10 +921,10 @@ export default function ModeratorAnnouncementsPage() {
           <Button
             onClick={() => setEditDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -938,17 +954,17 @@ export default function ModeratorAnnouncementsPage() {
         PaperProps={{
           sx: {
             bgcolor: '#000',
-            border: '1px solid #2f3336',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Delete Announcement?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
             This action cannot be undone. The announcement &quot;{selectedAnnouncement?.title}&quot; will be permanently deleted.
           </Typography>
         </DialogContent>
@@ -956,10 +972,10 @@ export default function ModeratorAnnouncementsPage() {
           <Button
             onClick={() => setDeleteDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -982,3 +998,6 @@ export default function ModeratorAnnouncementsPage() {
     </Box>
   );
 }
+
+
+

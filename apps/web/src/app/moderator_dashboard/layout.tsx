@@ -1,7 +1,9 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/dashboard';
 import type { NavigationItem, MoreMenuItem, RoleBadge } from '@/components/dashboard';
+import { createClient } from '@/lib/supabase/client';
 
 // Icons
 import HomeIcon from '@mui/icons-material/Home';
@@ -21,21 +23,23 @@ import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import ShieldIcon from '@mui/icons-material/Shield';
 import HistoryIcon from '@mui/icons-material/History';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import { useSupabaseUser } from '@/hooks/useSupabaseUser';
 
-const navigationItems: NavigationItem[] = [
+const baseNavigationItems: NavigationItem[] = [
   { label: 'Home', path: '/moderator_dashboard', icon: HomeOutlinedIcon, activeIcon: HomeIcon },
   { label: 'Announcements', path: '/moderator_dashboard/announcements', icon: CampaignOutlinedIcon, activeIcon: CampaignIcon },
-  { label: 'Concerns', path: '/moderator_dashboard/concerns', icon: ReportProblemOutlinedIcon, activeIcon: ReportProblemIcon, badge: 8 },
-  { label: 'Suggestions', path: '/moderator_dashboard/suggestions', icon: LightbulbOutlinedIcon, activeIcon: LightbulbIcon, badge: 3 },
-  { label: 'Flagged Content', path: '/moderator_dashboard/flagged', icon: FlagOutlinedIcon, activeIcon: FlagIcon, badge: 5 },
-  { label: 'Notifications', path: '/moderator_dashboard/notifications', icon: NotificationsOutlinedIcon, activeIcon: NotificationsIcon, badge: 4 },
+  { label: 'Concerns', path: '/moderator_dashboard/concerns', icon: ReportProblemOutlinedIcon, activeIcon: ReportProblemIcon },
+  { label: 'Suggestions', path: '/moderator_dashboard/suggestions', icon: LightbulbOutlinedIcon, activeIcon: LightbulbIcon },
+  { label: 'Flagged Content', path: '/moderator_dashboard/flagged', icon: FlagOutlinedIcon, activeIcon: FlagIcon },
+  { label: 'Notifications', path: '/moderator_dashboard/notifications', icon: NotificationsOutlinedIcon, activeIcon: NotificationsIcon },
   { label: 'Settings', path: '/moderator_dashboard/settings', icon: SettingsOutlinedIcon, activeIcon: SettingsIcon },
 ];
 
+
 const roleBadge: RoleBadge = {
   label: 'Moderator Panel',
-  color: '#1d9bf0',
-  bgColor: 'rgba(29, 155, 240, 0.15)',
+  color: '#228B22',
+  bgColor: 'rgba(34, 139, 34, 0.15)',
   icon: ShieldIcon,
 };
 
@@ -49,17 +53,51 @@ export default function ModeratorDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const supabase = createClient();
+  const [navItems, setNavItems] = useState<NavigationItem[]>(baseNavigationItems);
+
+  useEffect(() => {
+    async function fetchBadges() {
+      const { count: pendingConcerns } = await supabase
+        .from('concerns')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'Submitted');
+        
+      const { count: pendingSuggestions } = await supabase
+        .from('suggestions')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'Pending');
+
+      setNavItems(prev => prev.map(item => {
+        if (item.label === 'Concerns') return { ...item, badge: pendingConcerns || undefined };
+        if (item.label === 'Suggestions') return { ...item, badge: pendingSuggestions || undefined };
+        return item;
+      }));
+    }
+    fetchBadges();
+  }, [supabase]);
+
+  const { profile } = useSupabaseUser();
+
+  // These were hardcoded, so every signed-in person saw the same placeholder
+  // name and handle in their own sidebar.
+  const displayName = profile?.full_name?.trim()
+    || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+    || 'Moderator User';
+  const handle = profile?.email?.split('@')[0] || 'moderator';
+  const avatarLetter = displayName.charAt(0).toUpperCase() || 'M';
+
   return (
     <DashboardLayout
       basePath="/moderator_dashboard"
-      navigationItems={navigationItems}
+      navigationItems={navItems}
       roleBadge={roleBadge}
-      userName="Moderator User"
-      userHandle="moderator"
-      avatarLetter="M"
+      userName={displayName}
+      userHandle={handle}
+      avatarLetter={avatarLetter}
       avatarColor="#228B22"
       moreMenuItems={moreMenuItems}
-      badgeColor="#1d9bf0"
+      badgeColor="#228B22"
     >
       {children}
     </DashboardLayout>

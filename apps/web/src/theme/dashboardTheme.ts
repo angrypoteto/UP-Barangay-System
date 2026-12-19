@@ -9,7 +9,7 @@ import { createTheme } from '@mui/material/styles';
  */
 const dashboardTheme = createTheme({
   palette: {
-    mode: 'dark',
+    mode: 'light',
     primary: {
       main: '#7B1113',     // UP Maroon — buttons, active indicators, role badge
       light: '#9B1315',    // Hover state
@@ -17,20 +17,20 @@ const dashboardTheme = createTheme({
       contrastText: '#FFFFFF',
     },
     secondary: {
-      main: '#1d9bf0',     // Blue accent — moderator badge, links
-      light: '#4DB5F5',
-      dark: '#1A8CD8',
+      main: '#228B22',     // Forest Green accent
+      light: '#4CAF50',
+      dark: '#1B5E20',
       contrastText: '#FFFFFF',
     },
     background: {
-      default: '#000000',  // Page background
-      paper: '#16181c',    // Card/elevated surfaces
+      default: '#FAFAFA',  // Light page background
+      paper: '#FFFFFF',    // Card/elevated surfaces
     },
     text: {
-      primary: '#e7e9ea',  // Main text
-      secondary: '#71767b', // Muted text, timestamps, handles
+      primary: '#1A1A1A',  // Main text
+      secondary: '#666666', // Muted text, timestamps, handles
     },
-    divider: '#2f3336',    // Borders, separators
+    divider: '#E0E0E0',    // Borders, separators
     error: {
       main: '#F4212E',
     },
@@ -44,8 +44,8 @@ const dashboardTheme = createTheme({
       main: '#2196F3',
     },
     action: {
-      hover: 'rgba(231, 233, 234, 0.1)',        // List item hover
-      selected: 'rgba(231, 233, 234, 0.15)',     // Active state bg
+      hover: 'rgba(0, 0, 0, 0.04)',        // List item hover
+      selected: 'rgba(0, 0, 0, 0.08)',     // Active state bg
     },
   },
   typography: {
@@ -71,11 +71,11 @@ const dashboardTheme = createTheme({
     MuiMenu: {
       styleOverrides: {
         paper: {
-          backgroundColor: '#000000',
-          border: '1px solid #2f3336',
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #E0E0E0',
           borderRadius: 12,
           minWidth: 250,
-          boxShadow: '0 0 15px rgba(255,255,255,0.2)',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
         },
       },
     },
@@ -85,7 +85,7 @@ const dashboardTheme = createTheme({
           paddingTop: 12,
           paddingBottom: 12,
           '&:hover': {
-            backgroundColor: 'rgba(231, 233, 234, 0.1)',
+            backgroundColor: 'rgba(0, 0, 0, 0.04)',
           },
         },
       },

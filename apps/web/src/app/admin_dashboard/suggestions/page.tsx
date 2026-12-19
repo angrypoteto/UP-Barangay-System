@@ -23,137 +23,40 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ThumbUpIcon from '@mui/icons-material/ThumbUp';
 import ThumbDownIcon from '@mui/icons-material/ThumbDown';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import PostSkeleton from '@/components/dashboard/PostSkeleton';
 import PendingIcon from '@mui/icons-material/Pending';
 import CancelIcon from '@mui/icons-material/Cancel';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useRouter } from 'next/navigation';
-
-// Mock suggestions data
-const mockSuggestions = [
-  {
-    id: 1,
-    title: 'Install more streetlights along Acacia Lane',
-    description: 'The area near the elementary school is very dark at night. Installing additional streetlights would improve safety for residents walking home from work and students attending evening activities.',
-    author: {
-      name: 'Maria Santos',
-      avatar: null,
-      district: 'Area 5',
-    },
-    status: 'under_review',
-    category: 'Infrastructure',
-    upvotes: 156,
-    downvotes: 12,
-    comments: 24,
-    createdAt: '2025-11-28T10:00:00',
-  },
-  {
-    id: 2,
-    title: 'Weekly community cleanup drive',
-    description: 'Organize a weekly community cleanup every Saturday morning. This would help keep our streets clean and foster community spirit among residents.',
-    author: {
-      name: 'Juan Dela Cruz',
-      avatar: null,
-      district: 'Area 3',
-    },
-    status: 'approved',
-    category: 'Community',
-    upvotes: 234,
-    downvotes: 8,
-    comments: 45,
-    createdAt: '2025-11-25T14:30:00',
-  },
-  {
-    id: 3,
-    title: 'Create a community garden in Area 7',
-    description: 'The vacant lot near the basketball court could be transformed into a community garden. Residents could grow vegetables and herbs, promoting sustainability and healthy eating.',
-    author: {
-      name: 'Ana Reyes',
-      avatar: null,
-      district: 'Area 12',
-    },
-    status: 'implemented',
-    category: 'Environment',
-    upvotes: 312,
-    downvotes: 5,
-    comments: 67,
-    createdAt: '2025-10-15T09:00:00',
-  },
-  {
-    id: 4,
-    title: 'Online appointment booking for barangay services',
-    description: 'Implement an online system where residents can book appointments for barangay clearance, certificates, and other services to reduce waiting time.',
-    author: {
-      name: 'Pedro Garcia',
-      avatar: null,
-      district: 'Area 7',
-    },
-    status: 'pending',
-    category: 'Services',
-    upvotes: 89,
-    downvotes: 3,
-    comments: 12,
-    createdAt: '2025-11-30T16:00:00',
-  },
-  {
-    id: 5,
-    title: 'Free WiFi in public areas',
-    description: 'Provide free WiFi access in the barangay hall, covered courts, and parks. This would help students who don\'t have internet access at home.',
-    author: {
-      name: 'Elena Cruz',
-      avatar: null,
-      district: 'Area 8',
-    },
-    status: 'rejected',
-    category: 'Technology',
-    upvotes: 178,
-    downvotes: 45,
-    comments: 32,
-    createdAt: '2025-11-20T11:00:00',
-  },
-];
-
+import { createClient } from '@/lib/supabase/client';
+import { useEffect, useCallback } from 'react';
 const getStatusColor = (status: string) => {
   switch (status) {
-    case 'pending':
-      return '#71767b';
-    case 'under_review':
+    case 'Pending':
+      return 'text.secondary';
+    case 'Under Review':
       return '#2196F3';
-    case 'approved':
+    case 'Approved':
       return '#4CAF50';
-    case 'implemented':
+    case 'Implemented':
       return '#7B1113';
-    case 'rejected':
+    case 'Rejected':
       return '#F44336';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
-const getStatusLabel = (status: string) => {
-  switch (status) {
-    case 'pending':
-      return 'Pending';
-    case 'under_review':
-      return 'Under Review';
-    case 'approved':
-      return 'Approved';
-    case 'implemented':
-      return 'Implemented';
-    case 'rejected':
-      return 'Rejected';
-    default:
-      return status;
-  }
-};
+const getStatusLabel = (status: string) => status;
 
 const getStatusIcon = (status: string) => {
   switch (status) {
-    case 'approved':
-    case 'implemented':
+    case 'Approved':
+    case 'Implemented':
       return CheckCircleIcon;
-    case 'rejected':
+    case 'Rejected':
       return CancelIcon;
     default:
       return PendingIcon;
@@ -175,22 +78,71 @@ const formatDate = (dateString: string) => {
   }
 };
 
+/** A suggestion as the admin page renders it. */
+interface SuggestionView {
+  id: number;
+  title: string;
+  description: string;
+  author: { name: string; district: string };
+  status: string;
+  category: string;
+  upvotes: number;
+  downvotes: number;
+  comments: number;
+  createdAt: string;
+}
+
+
 export default function AdminSuggestionsPage() {
   const router = useRouter();
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedSuggestion, setSelectedSuggestion] = useState<typeof mockSuggestions[0] | null>(null);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<SuggestionView | null>(null);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [newStatus, setNewStatus] = useState('');
-  const [suggestions, setSuggestions] = useState(mockSuggestions);
+  const [suggestions, setSuggestions] = useState<SuggestionView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchSuggestions = useCallback(async () => {
+    setIsLoading(true);
+    const { data } = await supabase
+      .from('suggestions')
+      .select('*, author:user_profiles(id, full_name, address_area)')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      const mapped = data.map((s) => ({
+        id: s.id,
+        title: s.title,
+        description: s.description,
+        author: {
+          name: s.author?.full_name || 'Unknown User',
+          district: s.author?.address_area || 'Unknown Area'
+        },
+        status: s.status || 'Pending',
+        category: s.category || 'General',
+        upvotes: s.upvotes || 0,
+        downvotes: s.downvotes || 0,
+        comments: 0,
+        createdAt: s.created_at
+      }));
+      setSuggestions(mapped);
+    }
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchSuggestions();
+  }, [fetchSuggestions]);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, suggestion: typeof mockSuggestions[0]) => {
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, suggestion: SuggestionView) => {
     event.stopPropagation();
     setMenuAnchorEl(event.currentTarget);
     setSelectedSuggestion(suggestion);
@@ -200,8 +152,9 @@ export default function AdminSuggestionsPage() {
     setMenuAnchorEl(null);
   };
 
-  const handleStatusChange = () => {
+  const handleStatusChange = async () => {
     if (selectedSuggestion && newStatus) {
+      await supabase.from('suggestions').update({ status: newStatus }).eq('id', selectedSuggestion.id);
       setSuggestions(prev =>
         prev.map(s =>
           s.id === selectedSuggestion.id ? { ...s, status: newStatus } : s
@@ -213,8 +166,9 @@ export default function AdminSuggestionsPage() {
     handleMenuClose();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedSuggestion) {
+      await supabase.from('suggestions').delete().eq('id', selectedSuggestion.id);
       setSuggestions(prev => prev.filter(s => s.id !== selectedSuggestion.id));
     }
     setDeleteDialogOpen(false);
@@ -224,10 +178,10 @@ export default function AdminSuggestionsPage() {
   // Filter suggestions based on tab and search
   const filteredSuggestions = suggestions.filter(suggestion => {
     // Tab filter
-    if (tabValue === 1 && suggestion.status !== 'pending') return false;
-    if (tabValue === 2 && suggestion.status !== 'under_review') return false;
-    if (tabValue === 3 && suggestion.status !== 'approved' && suggestion.status !== 'implemented') return false;
-    if (tabValue === 4 && suggestion.status !== 'rejected') return false;
+    if (tabValue === 1 && suggestion.status !== 'Pending') return false;
+    if (tabValue === 2 && suggestion.status !== 'Under Review') return false;
+    if (tabValue === 3 && suggestion.status !== 'Approved' && suggestion.status !== 'Implemented') return false;
+    if (tabValue === 4 && suggestion.status !== 'Rejected') return false;
 
     // Search filter
     if (searchQuery) {
@@ -246,10 +200,10 @@ export default function AdminSuggestionsPage() {
   // Count by status
   const statusCounts = {
     all: suggestions.length,
-    pending: suggestions.filter(s => s.status === 'pending').length,
-    under_review: suggestions.filter(s => s.status === 'under_review').length,
-    approved: suggestions.filter(s => s.status === 'approved' || s.status === 'implemented').length,
-    rejected: suggestions.filter(s => s.status === 'rejected').length,
+    pending: suggestions.filter(s => s.status === 'Pending').length,
+    under_review: suggestions.filter(s => s.status === 'Under Review').length,
+    approved: suggestions.filter(s => s.status === 'Approved' || s.status === 'Implemented').length,
+    rejected: suggestions.filter(s => s.status === 'Rejected').length,
   };
 
   return (
@@ -259,19 +213,19 @@ export default function AdminSuggestionsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Suggestions
               </Typography>
-              <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                 {statusCounts.all} total · {statusCounts.pending + statusCounts.under_review} need review
               </Typography>
             </Box>
@@ -284,14 +238,14 @@ export default function AdminSuggestionsPage() {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              bgcolor: '#202327',
+              bgcolor: 'action.hover',
               borderRadius: '9999px',
               px: 2,
               py: 1,
               gap: 1,
             }}
           >
-            <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+            <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
             <Box
               component="input"
               placeholder="Search suggestions..."
@@ -302,10 +256,10 @@ export default function AdminSuggestionsPage() {
                 bgcolor: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#e7e9ea',
+                color: 'text.primary',
                 fontSize: '0.938rem',
                 '&::placeholder': {
-                  color: '#71767b',
+                  color: 'text.secondary',
                 },
               }}
             />
@@ -327,61 +281,61 @@ export default function AdminSuggestionsPage() {
           <Tab
             label={`All (${statusCounts.all})`}
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 0 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 0 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Pending (${statusCounts.pending})`}
             sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 1 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 1 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Under Review (${statusCounts.under_review})`}
             sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 2 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 2 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Approved (${statusCounts.approved})`}
             sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 3 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 3 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Rejected (${statusCounts.rejected})`}
             sx={{
-              color: tabValue === 4 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 4 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 4 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
         </Tabs>
@@ -389,9 +343,11 @@ export default function AdminSuggestionsPage() {
 
       {/* Suggestions List */}
       <Box>
-        {filteredSuggestions.length === 0 ? (
+        {isLoading ? (
+          <PostSkeleton count={3} />
+        ) : filteredSuggestions.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
               No suggestions found
             </Typography>
           </Box>
@@ -403,9 +359,9 @@ export default function AdminSuggestionsPage() {
                 key={suggestion.id}
                 sx={{
                   p: 2,
-                  borderBottom: '1px solid #2f3336',
+                  borderBottom: 1, borderColor: 'divider',
                   cursor: 'pointer',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                  '&:hover': { bgcolor: 'action.hover' },
                 }}
               >
                 <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -413,7 +369,7 @@ export default function AdminSuggestionsPage() {
                     sx={{
                       width: 40,
                       height: 40,
-                      bgcolor: '#2f3336',
+                      bgcolor: 'divider',
                       fontSize: '0.938rem',
                       fontWeight: 600,
                     }}
@@ -425,21 +381,21 @@ export default function AdminSuggestionsPage() {
                     <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 0.5 }}>
                       <Box>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Typography sx={{ fontWeight: 600, fontSize: '0.875rem', color: '#e7e9ea' }}>
+                          <Typography sx={{ fontWeight: 600, fontSize: '0.875rem', color: 'text.primary' }}>
                             {suggestion.author.name}
                           </Typography>
-                          <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+                          <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                             · {formatDate(suggestion.createdAt)}
                           </Typography>
                         </Box>
-                        <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                           {suggestion.author.district}
                         </Typography>
                       </Box>
                       <IconButton
                         size="small"
                         onClick={(e) => handleMenuOpen(e, suggestion)}
-                        sx={{ color: '#71767b' }}
+                        sx={{ color: 'text.secondary' }}
                       >
                         <MoreVertIcon fontSize="small" />
                       </IconButton>
@@ -450,7 +406,7 @@ export default function AdminSuggestionsPage() {
                       sx={{
                         fontWeight: 700,
                         fontSize: '0.938rem',
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                         mb: 0.5,
                       }}
                     >
@@ -461,7 +417,7 @@ export default function AdminSuggestionsPage() {
                     <Typography
                       sx={{
                         fontSize: '0.875rem',
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                         mb: 1.5,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
@@ -495,7 +451,7 @@ export default function AdminSuggestionsPage() {
                           height: 24,
                           fontSize: '0.75rem',
                           bgcolor: 'rgba(113, 118, 123, 0.2)',
-                          color: '#71767b',
+                          color: 'text.secondary',
                         }}
                       />
                     </Box>
@@ -514,7 +470,7 @@ export default function AdminSuggestionsPage() {
                           {suggestion.downvotes}
                         </Typography>
                       </Box>
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                         {suggestion.comments} comments
                       </Typography>
                     </Box>
@@ -533,8 +489,8 @@ export default function AdminSuggestionsPage() {
         onClose={handleMenuClose}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 2,
             minWidth: 180,
           },
@@ -545,7 +501,7 @@ export default function AdminSuggestionsPage() {
             handleMenuClose();
             // View details
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <VisibilityIcon sx={{ mr: 1.5, fontSize: 20 }} />
           View Details
@@ -555,7 +511,7 @@ export default function AdminSuggestionsPage() {
             setNewStatus(selectedSuggestion?.status || '');
             setStatusDialogOpen(true);
           }}
-          sx={{ color: '#e7e9ea', '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' } }}
+          sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
         >
           <EditIcon sx={{ mr: 1.5, fontSize: 20 }} />
           Update Status
@@ -575,35 +531,35 @@ export default function AdminSuggestionsPage() {
         onClose={() => setStatusDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             minWidth: 350,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Update Status
         </DialogTitle>
         <DialogContent>
           <FormControl fullWidth sx={{ mt: 1 }}>
-            <InputLabel sx={{ color: '#71767b' }}>Status</InputLabel>
+            <InputLabel sx={{ color: 'text.secondary' }}>Status</InputLabel>
             <Select
               value={newStatus}
               label="Status"
               onChange={(e) => setNewStatus(e.target.value)}
               sx={{
-                color: '#e7e9ea',
-                '.MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
-                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#71767b' },
-                '.MuiSvgIcon-root': { color: '#71767b' },
+                color: 'text.primary',
+                '.MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+                '.MuiSvgIcon-root': { color: 'text.secondary' },
               }}
             >
-              <MenuItem value="pending">Pending</MenuItem>
-              <MenuItem value="under_review">Under Review</MenuItem>
-              <MenuItem value="approved">Approved</MenuItem>
-              <MenuItem value="implemented">Implemented</MenuItem>
-              <MenuItem value="rejected">Rejected</MenuItem>
+              <MenuItem value="Pending">Pending</MenuItem>
+              <MenuItem value="Under Review">Under Review</MenuItem>
+              <MenuItem value="Approved">Approved</MenuItem>
+              <MenuItem value="Implemented">Implemented</MenuItem>
+              <MenuItem value="Rejected">Rejected</MenuItem>
             </Select>
           </FormControl>
         </DialogContent>
@@ -611,10 +567,10 @@ export default function AdminSuggestionsPage() {
           <Button
             onClick={() => setStatusDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -641,18 +597,18 @@ export default function AdminSuggestionsPage() {
         onClose={() => setDeleteDialogOpen(false)}
         PaperProps={{
           sx: {
-            bgcolor: '#000',
-            border: '1px solid #2f3336',
+            bgcolor: 'background.default',
+            border: 1, borderColor: 'divider',
             borderRadius: 3,
             maxWidth: 400,
           },
         }}
       >
-        <DialogTitle sx={{ color: '#e7e9ea', fontWeight: 700 }}>
+        <DialogTitle sx={{ color: 'text.primary', fontWeight: 700 }}>
           Delete Suggestion?
         </DialogTitle>
         <DialogContent>
-          <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
+          <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
             This action cannot be undone. The suggestion will be permanently deleted.
           </Typography>
         </DialogContent>
@@ -660,10 +616,10 @@ export default function AdminSuggestionsPage() {
           <Button
             onClick={() => setDeleteDialogOpen(false)}
             sx={{
-              color: '#e7e9ea',
+              color: 'text.primary',
               textTransform: 'none',
               borderRadius: 5,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           >
             Cancel
@@ -686,3 +642,6 @@ export default function AdminSuggestionsPage() {
     </Box>
   );
 }
+
+
+

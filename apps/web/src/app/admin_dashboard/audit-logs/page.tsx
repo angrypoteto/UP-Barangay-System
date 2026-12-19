@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
@@ -35,189 +36,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import SecurityIcon from '@mui/icons-material/Security';
 
-// Mock activity logs data
-const mockActivityLogs = [
-  {
-    id: 1,
-    action: 'login',
-    actionType: 'auth',
-    description: 'Admin User logged in',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: null,
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T08:30:00',
-    status: 'success',
-  },
-  {
-    id: 2,
-    action: 'create',
-    actionType: 'announcement',
-    description: 'Created announcement "Community Christmas Party 2025"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'announcement', id: 1, name: 'Community Christmas Party 2025' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T08:45:00',
-    status: 'success',
-  },
-  {
-    id: 3,
-    action: 'publish',
-    actionType: 'announcement',
-    description: 'Published announcement "Community Christmas Party 2025"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'announcement', id: 1, name: 'Community Christmas Party 2025' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T08:46:00',
-    status: 'success',
-  },
-  {
-    id: 4,
-    action: 'status_change',
-    actionType: 'concern',
-    description: 'Changed concern status from "Open" to "In Progress"',
-    user: { name: 'Moderator Jane', role: 'moderator', avatar: 'M' },
-    target: { type: 'concern', id: 45, name: 'Streetlight malfunction in Area 5' },
-    ipAddress: '192.168.1.105',
-    userAgent: 'Firefox 121.0 / macOS',
-    timestamp: '2025-12-01T09:15:00',
-    status: 'success',
-  },
-  {
-    id: 5,
-    action: 'verify',
-    actionType: 'user',
-    description: 'Verified user account',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'user', id: 123, name: 'Carlos Mendoza' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T09:30:00',
-    status: 'success',
-  },
-  {
-    id: 6,
-    action: 'role_change',
-    actionType: 'user',
-    description: 'Changed user role from "Resident" to "Moderator"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'user', id: 89, name: 'Maria Santos' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T10:00:00',
-    status: 'success',
-  },
-  {
-    id: 7,
-    action: 'approve',
-    actionType: 'suggestion',
-    description: 'Approved suggestion "Weekly community cleanup drive"',
-    user: { name: 'Moderator Jane', role: 'moderator', avatar: 'M' },
-    target: { type: 'suggestion', id: 12, name: 'Weekly community cleanup drive' },
-    ipAddress: '192.168.1.105',
-    userAgent: 'Firefox 121.0 / macOS',
-    timestamp: '2025-12-01T10:30:00',
-    status: 'success',
-  },
-  {
-    id: 8,
-    action: 'delete',
-    actionType: 'announcement',
-    description: 'Deleted announcement "Outdated Notice"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'announcement', id: 5, name: 'Outdated Notice' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T11:00:00',
-    status: 'success',
-  },
-  {
-    id: 9,
-    action: 'login_failed',
-    actionType: 'auth',
-    description: 'Failed login attempt',
-    user: { name: 'Unknown', role: 'unknown', avatar: '?' },
-    target: { type: 'user', id: null, name: 'admin@test.com' },
-    ipAddress: '203.45.67.89',
-    userAgent: 'Chrome 119.0 / Linux',
-    timestamp: '2025-12-01T11:30:00',
-    status: 'failed',
-  },
-  {
-    id: 10,
-    action: 'settings_update',
-    actionType: 'settings',
-    description: 'Updated system notification settings',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'settings', id: null, name: 'Notification Settings' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-12-01T12:00:00',
-    status: 'success',
-  },
-  {
-    id: 11,
-    action: 'logout',
-    actionType: 'auth',
-    description: 'Moderator Jane logged out',
-    user: { name: 'Moderator Jane', role: 'moderator', avatar: 'M' },
-    target: null,
-    ipAddress: '192.168.1.105',
-    userAgent: 'Firefox 121.0 / macOS',
-    timestamp: '2025-12-01T12:30:00',
-    status: 'success',
-  },
-  {
-    id: 12,
-    action: 'block',
-    actionType: 'user',
-    description: 'Blocked user account for policy violation',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'user', id: 156, name: 'Spam Account' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-11-30T15:00:00',
-    status: 'success',
-  },
-  {
-    id: 13,
-    action: 'resolve',
-    actionType: 'concern',
-    description: 'Marked concern as resolved',
-    user: { name: 'Moderator Jane', role: 'moderator', avatar: 'M' },
-    target: { type: 'concern', id: 38, name: 'Garbage not collected in Area 3' },
-    ipAddress: '192.168.1.105',
-    userAgent: 'Firefox 121.0 / macOS',
-    timestamp: '2025-11-30T14:00:00',
-    status: 'success',
-  },
-  {
-    id: 14,
-    action: 'edit',
-    actionType: 'announcement',
-    description: 'Edited announcement "Water Interruption Notice"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'announcement', id: 2, name: 'Water Interruption Notice' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-11-30T10:00:00',
-    status: 'success',
-  },
-  {
-    id: 15,
-    action: 'reject',
-    actionType: 'suggestion',
-    description: 'Rejected suggestion "Build casino in barangay"',
-    user: { name: 'Admin User', role: 'administrator', avatar: 'A' },
-    target: { type: 'suggestion', id: 8, name: 'Build casino in barangay' },
-    ipAddress: '192.168.1.100',
-    userAgent: 'Chrome 120.0 / Windows 10',
-    timestamp: '2025-11-29T16:00:00',
-    status: 'success',
-  },
-];
+// Mock activity logs removed
 
 const getActionIcon = (action: string, actionType: string) => {
   switch (action) {
@@ -257,17 +76,17 @@ const getActionIcon = (action: string, actionType: string) => {
 const getActionTypeIcon = (actionType: string) => {
   switch (actionType) {
     case 'auth':
-      return <SecurityIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <SecurityIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     case 'announcement':
-      return <CampaignIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <CampaignIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     case 'concern':
-      return <ReportProblemIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <ReportProblemIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     case 'suggestion':
-      return <LightbulbIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <LightbulbIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     case 'user':
-      return <PersonIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <PersonIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     case 'settings':
-      return <SettingsIcon sx={{ fontSize: 16, color: '#71767b' }} />;
+      return <SettingsIcon sx={{ fontSize: 16, color: 'text.secondary' }} />;
     default:
       return null;
   }
@@ -285,7 +104,7 @@ const getActionColor = (action: string, status: string) => {
     case 'resolve':
       return '#4CAF50';
     case 'logout':
-      return '#71767b';
+      return 'text.secondary';
     case 'edit':
     case 'status_change':
     case 'role_change':
@@ -297,7 +116,7 @@ const getActionColor = (action: string, status: string) => {
     case 'login_failed':
       return '#F44336';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -308,7 +127,7 @@ const getRoleColor = (role: string) => {
     case 'moderator':
       return '#2196F3';
     default:
-      return '#71767b';
+      return 'text.secondary';
   }
 };
 
@@ -345,18 +164,67 @@ const formatFullTime = (dateString: string) => {
   });
 };
 
+/** An audit-log entry as this page renders it. */
+interface AuditLogView {
+  id: number;
+  action: string;
+  actionType: string;
+  description: string;
+  user: { name: string; role: string; avatar: string };
+  target: { name: string | null };
+  ipAddress: string;
+  userAgent: string;
+  timestamp: string;
+  status: string;
+}
+
+
 export default function AuditLogsPage() {
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [actionTypeFilter, setActionTypeFilter] = useState('all');
   const [showFilters, setShowFilters] = useState(false);
+  const [logs, setLogs] = useState<AuditLogView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchLogs() {
+      setIsLoading(true);
+      const { data } = await supabase
+        .from('audit_logs')
+        .select('*, user:user_profiles(id, full_name, role, avatar_url)')
+        .order('created_at', { ascending: false });
+
+      if (data) {
+        setLogs(data.map(log => ({
+          id: log.id,
+          action: log.action_type.toLowerCase(),
+          actionType: log.resource_type.toLowerCase(),
+          description: log.new_value || `Action ${log.action_type} on ${log.resource_type}`,
+          user: { 
+            name: log.user?.full_name || 'System', 
+            role: log.user?.role?.toLowerCase() || 'system', 
+            avatar: log.user?.avatar_url || (log.user?.full_name ? log.user.full_name.charAt(0) : 'S') 
+          },
+          target: { name: log.resource_id },
+          ipAddress: log.ip_address || '-',
+          userAgent: log.user_agent || '-',
+          timestamp: log.created_at,
+          status: 'success'
+        })));
+      }
+      setIsLoading(false);
+    }
+    fetchLogs();
+  }, []);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
   // Filter logs based on tab and filters
-  const filteredLogs = mockActivityLogs.filter(log => {
+  const filteredLogs = logs.filter(log => {
     // Tab filter
     if (tabValue === 1 && log.actionType !== 'auth') return false;
     if (tabValue === 2 && log.actionType !== 'announcement') return false;
@@ -380,12 +248,12 @@ export default function AuditLogsPage() {
   });
 
   // Counts
-  const allCount = mockActivityLogs.length;
-  const authCount = mockActivityLogs.filter(l => l.actionType === 'auth').length;
-  const announcementCount = mockActivityLogs.filter(l => l.actionType === 'announcement').length;
-  const concernCount = mockActivityLogs.filter(l => l.actionType === 'concern').length;
-  const userCount = mockActivityLogs.filter(l => l.actionType === 'user').length;
-  const otherCount = mockActivityLogs.filter(l => ['settings', 'suggestion'].includes(l.actionType)).length;
+  const allCount = logs.length;
+  const authCount = logs.filter(l => l.actionType === 'auth').length;
+  const announcementCount = logs.filter(l => l.actionType === 'announcement').length;
+  const concernCount = logs.filter(l => l.actionType === 'concern').length;
+  const userCount = logs.filter(l => l.actionType === 'user').length;
+  const otherCount = logs.filter(l => ['settings', 'suggestion'].includes(l.actionType)).length;
 
   return (
     <Box sx={{ minHeight: '100vh' }}>
@@ -394,27 +262,27 @@ export default function AuditLogsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Activity Logs
               </Typography>
-              <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                 Track all admin and moderator actions
               </Typography>
             </Box>
             <Box sx={{ display: 'flex', gap: 1 }}>
               <IconButton
                 sx={{
-                  color: '#e7e9ea',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                  color: 'text.primary',
+                  '&:hover': { bgcolor: 'action.hover' },
                 }}
                 title="Refresh"
               >
@@ -422,8 +290,8 @@ export default function AuditLogsPage() {
               </IconButton>
               <IconButton
                 sx={{
-                  color: '#e7e9ea',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                  color: 'text.primary',
+                  '&:hover': { bgcolor: 'action.hover' },
                 }}
                 title="Export logs"
               >
@@ -443,32 +311,32 @@ export default function AuditLogsPage() {
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <SearchIcon sx={{ color: '#71767b', fontSize: 20 }} />
+                    <SearchIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
                   </InputAdornment>
                 ),
               }}
               sx={{
                 '& .MuiOutlinedInput-root': {
-                  bgcolor: '#202327',
+                  bgcolor: 'action.hover',
                   borderRadius: 5,
                   '& fieldset': { border: 'none' },
                   '&:hover fieldset': { border: 'none' },
                   '&.Mui-focused fieldset': { border: '1px solid #7B1113' },
                 },
                 '& .MuiInputBase-input': {
-                  color: '#e7e9ea',
+                  color: 'text.primary',
                   fontSize: '0.875rem',
                   py: 1,
-                  '&::placeholder': { color: '#71767b', opacity: 1 },
+                  '&::placeholder': { color: 'text.secondary', opacity: 1 },
                 },
               }}
             />
             <IconButton
               onClick={() => setShowFilters(!showFilters)}
               sx={{
-                color: showFilters ? '#7B1113' : '#e7e9ea',
+                color: showFilters ? '#7B1113' : 'text.primary',
                 bgcolor: showFilters ? 'rgba(123, 17, 19, 0.1)' : 'transparent',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               <FilterListIcon />
@@ -479,27 +347,27 @@ export default function AuditLogsPage() {
           {showFilters && (
             <Box sx={{ display: 'flex', gap: 2, mb: 1 }}>
               <FormControl size="small" sx={{ minWidth: 150 }}>
-                <InputLabel sx={{ color: '#71767b' }}>Action Type</InputLabel>
+                <InputLabel sx={{ color: 'text.secondary' }}>Action Type</InputLabel>
                 <Select
                   value={actionTypeFilter}
                   onChange={(e) => setActionTypeFilter(e.target.value)}
                   label="Action Type"
                   sx={{
-                    color: '#e7e9ea',
-                    bgcolor: '#202327',
-                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#2f3336' },
-                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#71767b' },
+                    color: 'text.primary',
+                    bgcolor: 'action.hover',
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
                     '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#7B1113' },
-                    '& .MuiSvgIcon-root': { color: '#71767b' },
+                    '& .MuiSvgIcon-root': { color: 'text.secondary' },
                   }}
                   MenuProps={{
                     PaperProps: {
                       sx: {
-                        bgcolor: '#000',
-                        border: '1px solid #2f3336',
+                        bgcolor: 'background.default',
+                        border: 1, borderColor: 'divider',
                         '& .MuiMenuItem-root': {
-                          color: '#e7e9ea',
-                          '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+                          color: 'text.primary',
+                          '&:hover': { bgcolor: 'action.hover' },
                           '&.Mui-selected': { bgcolor: 'rgba(123, 17, 19, 0.2)' },
                         },
                       },
@@ -534,73 +402,73 @@ export default function AuditLogsPage() {
           <Tab
             label={`All (${allCount})`}
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 0 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 0 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Auth (${authCount})`}
             sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 1 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 1 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Announcements (${announcementCount})`}
             sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 2 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 2 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Concerns (${concernCount})`}
             sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 3 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 3 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Users (${userCount})`}
             sx={{
-              color: tabValue === 4 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 4 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 4 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Other (${otherCount})`}
             sx={{
-              color: tabValue === 5 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 5 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 5 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
         </Tabs>
@@ -610,9 +478,13 @@ export default function AuditLogsPage() {
       <Box>
         {filteredLogs.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
-              No activity logs found
-            </Typography>
+            {isLoading ? (
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>Loading...</Typography>
+            ) : (
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
+                No activity logs found matching your criteria.
+              </Typography>
+            )}
           </Box>
         ) : (
           filteredLogs.map((log) => (
@@ -622,8 +494,8 @@ export default function AuditLogsPage() {
                 display: 'flex',
                 gap: 1.5,
                 p: 2,
-                borderBottom: '1px solid #2f3336',
-                '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                borderBottom: 1, borderColor: 'divider',
+                '&:hover': { bgcolor: 'action.hover' },
               }}
             >
               {/* Action Icon */}
@@ -650,7 +522,7 @@ export default function AuditLogsPage() {
                   <Typography
                     sx={{
                       fontSize: '0.875rem',
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                       flex: 1,
                     }}
                   >
@@ -684,7 +556,7 @@ export default function AuditLogsPage() {
                     >
                       {log.user.avatar}
                     </Avatar>
-                    <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                    <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                       {log.user.name}
                     </Typography>
                     <Chip
@@ -701,10 +573,10 @@ export default function AuditLogsPage() {
                   </Box>
                   {log.target && (
                     <>
-                      <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>•</Typography>
+                      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>•</Typography>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         {getActionTypeIcon(log.actionType)}
-                        <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                        <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                           {log.target.name}
                         </Typography>
                       </Box>
@@ -714,7 +586,7 @@ export default function AuditLogsPage() {
 
                 {/* Meta Info */}
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                  <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }} title={formatFullTime(log.timestamp)}>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }} title={formatFullTime(log.timestamp)}>
                     {formatTime(log.timestamp)}
                   </Typography>
                   <Typography sx={{ fontSize: '0.75rem', color: '#536471' }}>
@@ -747,3 +619,6 @@ export default function AuditLogsPage() {
     </Box>
   );
 }
+
+
+

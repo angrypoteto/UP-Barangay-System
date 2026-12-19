@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -93,13 +94,9 @@ export default function DashboardSidebar({
   };
 
   const handleLogout = async () => {
-    try {
-      await createClient().auth.signOut();
-    } finally {
-      localStorage.removeItem('mockUser');
-      router.push('/login');
-      router.refresh();
-    }
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push('/login');
   };
 
   const isActive = (path: string) => {
@@ -120,7 +117,7 @@ export default function DashboardSidebar({
           height: '100vh',
           display: { xs: 'none', md: 'flex' },
           flexDirection: 'column',
-          borderRight: '1px solid #2f3336',
+          borderRight: '1px solid rgba(0, 0, 0, 0.12)',
           px: 1,
         }}
       >
@@ -133,9 +130,7 @@ export default function DashboardSidebar({
             gap: 1.5,
             pl: 1,
             pr: 1.5,
-            pt: 3,
-            pb: 1.5,
-            mb: 1,
+            height: 64,
             cursor: 'pointer',
             borderRadius: 7.5,
             '&:hover': {
@@ -158,7 +153,7 @@ export default function DashboardSidebar({
             sx={{
               fontWeight: 700,
               fontSize: '1rem',
-              color: '#e7e9ea',
+              color: 'text.primary',
               whiteSpace: 'nowrap',
             }}
           >
@@ -195,7 +190,7 @@ export default function DashboardSidebar({
         )}
 
         {/* Navigation */}
-        <List sx={{ flex: 1, py: 0 }}>
+        <List sx={{ flex: 1, py: 0, overflowY: 'auto', '&::-webkit-scrollbar': { display: 'none' }, msOverflowStyle: 'none', scrollbarWidth: 'none' }}>
           {navigationItems.map((item) => {
             const active = isActive(item.path);
             const IconComponent = active ? item.activeIcon : item.icon;
@@ -203,7 +198,9 @@ export default function DashboardSidebar({
             return (
               <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
                 <ListItemButton
-                  onClick={() => router.push(item.path)}
+                  component={Link}
+                  href={item.path}
+                  prefetch
                   sx={{
                     borderRadius: 7.5,
                     py: 1.5,
@@ -231,7 +228,7 @@ export default function DashboardSidebar({
                         <IconComponent
                           sx={{
                             fontSize: 26,
-                            color: '#e7e9ea',
+                            color: 'text.primary',
                           }}
                         />
                       </Badge>
@@ -239,7 +236,7 @@ export default function DashboardSidebar({
                       <IconComponent
                         sx={{
                           fontSize: 26,
-                          color: '#e7e9ea',
+                          color: 'text.primary',
                         }}
                       />
                     )}
@@ -250,7 +247,7 @@ export default function DashboardSidebar({
                       sx: {
                         fontSize: '1.188rem',
                         fontWeight: active ? 700 : 400,
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                       },
                     }}
                   />
@@ -274,7 +271,7 @@ export default function DashboardSidebar({
                 }}
               >
                 <ListItemIcon sx={{ minWidth: 40 }}>
-                  <MoreHorizIcon sx={{ fontSize: 26, color: '#e7e9ea' }} />
+                  <MoreHorizIcon sx={{ fontSize: 26, color: 'text.primary' }} />
                 </ListItemIcon>
                 <ListItemText
                   primary="More"
@@ -282,7 +279,7 @@ export default function DashboardSidebar({
                     sx: {
                       fontSize: '1.188rem',
                       fontWeight: 400,
-                      color: '#e7e9ea',
+                      color: 'text.primary',
                     },
                   }}
                 />
@@ -323,7 +320,7 @@ export default function DashboardSidebar({
               sx={{
                 fontWeight: 700,
                 fontSize: '0.9375rem',
-                color: '#e7e9ea',
+                color: 'text.primary',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -334,7 +331,7 @@ export default function DashboardSidebar({
             <Typography
               sx={{
                 fontSize: '0.9375rem',
-                color: '#71767b',
+                color: 'text.secondary',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -343,7 +340,7 @@ export default function DashboardSidebar({
               @{userHandle}
             </Typography>
           </Box>
-          <MoreHorizIcon sx={{ color: '#e7e9ea' }} />
+          <MoreHorizIcon sx={{ color: 'text.primary' }} />
         </Box>
 
         {/* Account Menu */}
@@ -361,8 +358,8 @@ export default function DashboardSidebar({
           }}
           PaperProps={{
             sx: {
-              bgcolor: '#000',
-              border: '1px solid #2f3336',
+              bgcolor: 'background.default',
+              border: 1, borderColor: 'divider',
               borderRadius: 3,
               minWidth: 250,
               boxShadow: '0 0 15px rgba(255,255,255,0.2)',
@@ -405,8 +402,8 @@ export default function DashboardSidebar({
           }}
           PaperProps={{
             sx: {
-              bgcolor: '#000',
-              border: '1px solid #2f3336',
+              bgcolor: 'background.default',
+              border: 1, borderColor: 'divider',
               borderRadius: 3,
               minWidth: 250,
               boxShadow: '0 0 15px rgba(255,255,255,0.2)',
@@ -431,9 +428,9 @@ export default function DashboardSidebar({
               }}
             >
               <ListItemIcon>
-                <item.icon sx={{ color: '#e7e9ea' }} />
+                <item.icon sx={{ color: 'text.primary' }} />
               </ListItemIcon>
-              <Typography sx={{ color: '#e7e9ea' }}>{item.label}</Typography>
+              <Typography sx={{ color: 'text.primary' }}>{item.label}</Typography>
             </MenuItem>
           ))}
         </Menu>

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import Box from '@mui/material/Box';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -7,6 +8,7 @@ import dashboardTheme from '@/theme/dashboardTheme';
 import DashboardSidebar from './DashboardSidebar';
 import MobileBottomNav from './MobileBottomNav';
 import type { DashboardSidebarProps } from './DashboardSidebar';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 interface DashboardLayoutProps extends DashboardSidebarProps {
   children: React.ReactNode;
@@ -22,6 +24,20 @@ export default function DashboardLayout({
   maxWidth = 3840,
   ...sidebarProps
 }: DashboardLayoutProps) {
+  const pathname = usePathname();
+
+  // Every dashboard page renders through here, so one lookup names them all.
+  const active = [...sidebarProps.navigationItems, ...(sidebarProps.moreMenuItems ?? [])]
+    .filter(
+      (item): item is typeof item & { path: string } =>
+        typeof item.path === 'string' &&
+        (pathname === item.path || pathname.startsWith(item.path + '/'))
+    )
+    // Longest match wins, so /admin_dashboard/users beats /admin_dashboard.
+    .sort((a, b) => b.path.length - a.path.length)[0];
+
+  useDocumentTitle(active?.label ?? null);
+
   return (
     <ThemeProvider theme={dashboardTheme}>
       <CssBaseline />
@@ -29,8 +45,8 @@ export default function DashboardLayout({
         sx={{
           minHeight: '100vh',
           width: '100%',
-          bgcolor: '#000',
-          color: '#e7e9ea',
+          bgcolor: 'background.default',
+          color: 'text.primary',
         }}
       >
         {/* Centered Container */}
@@ -52,11 +68,10 @@ export default function DashboardLayout({
               flex: 1,
               minHeight: '100vh',
               minWidth: 0,
-              pt: 3,
-              // Add padding for right sidebar border when present
+              pt: 0,
+              // Add margin for right sidebar when present
               ...(rightSidebar
                 ? {
-                    borderRight: '1px solid #2f3336',
                     ml: 4,
                   }
                 : {}),
@@ -78,13 +93,14 @@ export default function DashboardLayout({
                 top: 0,
                 height: '100vh',
                 overflowY: 'auto',
-                p: 2,
-                pt: 3,
+                px: 2,
+                pb: 2,
+                pt: 0,
                 '&::-webkit-scrollbar': {
                   width: '4px',
                 },
                 '&::-webkit-scrollbar-thumb': {
-                  bgcolor: '#2f3336',
+                  bgcolor: 'divider',
                   borderRadius: '4px',
                 },
               }}

@@ -1,116 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Avatar from '@mui/material/Avatar';
 import IconButton from '@mui/material/IconButton';
 import Chip from '@mui/material/Chip';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import Button from '@mui/material/Button';
 import CampaignIcon from '@mui/icons-material/Campaign';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import CommentIcon from '@mui/icons-material/Comment';
 import LightbulbIcon from '@mui/icons-material/Lightbulb';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import InfoIcon from '@mui/icons-material/Info';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
+import { getSessionUser } from '@/lib/supabase/session';
 
-// Mock notifications data
-const mockNotifications = [
-  {
-    id: 1,
-    type: 'concern',
-    title: 'New concern submitted',
-    message: 'Maria Santos reported "Streetlight malfunction in Area 5"',
-    read: false,
-    priority: 'high',
-    createdAt: '2025-12-01T08:30:00',
-    icon: ReportProblemIcon,
-    iconColor: '#FF9800',
-  },
-  {
-    id: 2,
-    type: 'user',
-    title: 'New user registration',
-    message: 'Carlos Mendoza registered and is pending verification',
-    read: false,
-    priority: 'normal',
-    createdAt: '2025-12-01T07:45:00',
-    icon: PersonAddIcon,
-    iconColor: '#2196F3',
-  },
-  {
-    id: 3,
-    type: 'concern',
-    title: 'Urgent concern reported',
-    message: 'Juan Dela Cruz reported "Water pipe leak on main road" with urgent priority',
-    read: false,
-    priority: 'urgent',
-    createdAt: '2025-11-30T16:20:00',
-    icon: WarningAmberIcon,
-    iconColor: '#F44336',
-  },
-  {
-    id: 4,
-    type: 'suggestion',
-    title: 'New suggestion received',
-    message: 'Ana Reyes suggested "Weekly community cleanup drive" with 45 votes',
-    read: true,
-    priority: 'normal',
-    createdAt: '2025-11-30T14:00:00',
-    icon: LightbulbIcon,
-    iconColor: '#4CAF50',
-  },
-  {
-    id: 5,
-    type: 'system',
-    title: 'Announcement published',
-    message: 'Your announcement "Community Christmas Party 2025" is now live',
-    read: true,
-    priority: 'normal',
-    createdAt: '2025-11-28T10:30:00',
-    icon: CampaignIcon,
-    iconColor: '#7B1113',
-  },
-  {
-    id: 6,
-    type: 'concern',
-    title: 'Concern resolved',
-    message: 'Concern "Garbage not collected" has been marked as resolved',
-    read: true,
-    priority: 'normal',
-    createdAt: '2025-11-28T09:00:00',
-    icon: CheckCircleIcon,
-    iconColor: '#4CAF50',
-  },
-  {
-    id: 7,
-    type: 'comment',
-    title: 'New comment on concern',
-    message: 'Pedro Garcia commented on "Noise complaint - late night karaoke"',
-    read: true,
-    priority: 'normal',
-    createdAt: '2025-11-27T20:15:00',
-    icon: CommentIcon,
-    iconColor: '#9C27B0',
-  },
-  {
-    id: 8,
-    type: 'system',
-    title: 'Weekly report ready',
-    message: 'Your weekly analytics report is ready to view',
-    read: true,
-    priority: 'normal',
-    createdAt: '2025-11-25T08:00:00',
-    icon: InfoIcon,
-    iconColor: '#71767b',
-  },
-];
+// Removed mockNotifications
 
 const formatTime = (dateString: string) => {
   const date = new Date(dateString);
@@ -133,26 +41,93 @@ const formatTime = (dateString: string) => {
   }
 };
 
+/** A notification as the admin page renders it. */
+interface NotificationView {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  read: boolean;
+  priority: string;
+  createdAt: string;
+  icon: React.ElementType;
+  iconColor: string;
+  link: string | null;
+}
+
+
 export default function AdminNotificationsPage() {
+  const supabase = createClient();
   const [tabValue, setTabValue] = useState(0);
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const [notifications, setNotifications] = useState<NotificationView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const getNotificationIcon = (type: string) => {
+    switch (type) {
+      case 'concern': return { icon: ReportProblemIcon, color: '#FF9800' };
+      case 'user': return { icon: PersonAddIcon, color: '#2196F3' };
+      case 'suggestion': return { icon: LightbulbIcon, color: '#4CAF50' };
+      case 'system': return { icon: CampaignIcon, color: '#7B1113' };
+      case 'comment': return { icon: CommentIcon, color: '#9C27B0' };
+      default: return { icon: InfoIcon, color: 'text.secondary' };
+    }
+  };
+
+  useEffect(() => {
+    async function fetchNotifications() {
+      setIsLoading(true);
+      const { data } = await supabase
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (data) {
+        setNotifications(data.map(n => {
+          const { icon, color } = getNotificationIcon(n.type);
+          return {
+            id: n.id,
+            type: n.type,
+            title: n.title,
+            message: n.message,
+            read: n.is_read,
+            priority: 'normal',
+            createdAt: n.created_at,
+            icon,
+            iconColor: color,
+            link: n.link
+          };
+        }));
+      }
+      setIsLoading(false);
+    }
+    fetchNotifications();
+  }, []);
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 
-  const handleMarkAsRead = (id: number) => {
+  const handleMarkAsRead = async (id: number) => {
     setNotifications(prev =>
       prev.map(n => (n.id === id ? { ...n, read: true } : n))
     );
+    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
   };
 
-  const handleMarkAllAsRead = () => {
+  const handleMarkAllAsRead = async () => {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    const user = await getSessionUser();
+    if (user) {
+      await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id);
+    }
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     setNotifications([]);
+    const user = await getSessionUser();
+    if (user) {
+      await supabase.from('notifications').delete().eq('user_id', user.id);
+    }
   };
 
   // Filter notifications based on tab
@@ -177,19 +152,19 @@ export default function AdminNotificationsPage() {
         sx={{
           position: 'sticky',
           top: 0,
-          bgcolor: 'rgba(0, 0, 0, 0.8)',
+          bgcolor: 'rgba(250, 250, 250, 0.9)',
           backdropFilter: 'blur(12px)',
           zIndex: 100,
-          borderBottom: '1px solid #2f3336',
+          borderBottom: 1, borderColor: 'divider',
         }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: '#e7e9ea' }}>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.25rem', color: 'text.primary' }}>
                 Notifications
               </Typography>
-              <Typography sx={{ fontSize: '0.813rem', color: '#71767b' }}>
+              <Typography sx={{ fontSize: '0.813rem', color: 'text.secondary' }}>
                 {unreadCount} unread
               </Typography>
             </Box>
@@ -198,9 +173,9 @@ export default function AdminNotificationsPage() {
                 onClick={handleMarkAllAsRead}
                 disabled={unreadCount === 0}
                 sx={{
-                  color: '#e7e9ea',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-                  '&:disabled': { color: '#71767b' },
+                  color: 'text.primary',
+                  '&:hover': { bgcolor: 'action.hover' },
+                  '&:disabled': { color: 'text.secondary' },
                 }}
                 title="Mark all as read"
               >
@@ -210,9 +185,9 @@ export default function AdminNotificationsPage() {
                 onClick={handleClearAll}
                 disabled={notifications.length === 0}
                 sx={{
-                  color: '#e7e9ea',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
-                  '&:disabled': { color: '#71767b' },
+                  color: 'text.primary',
+                  '&:hover': { bgcolor: 'action.hover' },
+                  '&:disabled': { color: 'text.secondary' },
                 }}
                 title="Clear all"
               >
@@ -237,61 +212,61 @@ export default function AdminNotificationsPage() {
           <Tab
             label={`All (${notifications.length})`}
             sx={{
-              color: tabValue === 0 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 0 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 0 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Unread (${unreadCount})`}
             sx={{
-              color: tabValue === 1 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 1 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 1 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Concerns (${concernCount})`}
             sx={{
-              color: tabValue === 2 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 2 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 2 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Users (${userCount})`}
             sx={{
-              color: tabValue === 3 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 3 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 3 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
           <Tab
             label={`Other (${otherCount})`}
             sx={{
-              color: tabValue === 4 ? '#e7e9ea' : '#71767b',
+              color: tabValue === 4 ? 'text.primary' : 'text.secondary',
               textTransform: 'none',
               fontWeight: tabValue === 4 ? 700 : 400,
               fontSize: '0.875rem',
               minWidth: 'auto',
               px: 2,
-              '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.1)' },
+              '&:hover': { bgcolor: 'action.hover' },
             }}
           />
         </Tabs>
@@ -301,9 +276,13 @@ export default function AdminNotificationsPage() {
       <Box>
         {filteredNotifications.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: '#71767b', fontSize: '0.938rem' }}>
-              No notifications
-            </Typography>
+            {isLoading ? (
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>Loading...</Typography>
+            ) : (
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.938rem' }}>
+                No notifications
+              </Typography>
+            )}
           </Box>
         ) : (
           filteredNotifications.map((notification) => {
@@ -316,11 +295,11 @@ export default function AdminNotificationsPage() {
                   display: 'flex',
                   gap: 1.5,
                   p: 2,
-                  borderBottom: '1px solid #2f3336',
+                  borderBottom: 1, borderColor: 'divider',
                   cursor: 'pointer',
                   bgcolor: notification.read ? 'transparent' : 'rgba(123, 17, 19, 0.05)',
                   borderLeft: notification.read ? 'none' : '3px solid #7B1113',
-                  '&:hover': { bgcolor: 'rgba(231, 233, 234, 0.03)' },
+                  '&:hover': { bgcolor: 'action.hover' },
                 }}
               >
                 <Box
@@ -343,7 +322,7 @@ export default function AdminNotificationsPage() {
                       sx={{
                         fontWeight: notification.read ? 500 : 700,
                         fontSize: '0.875rem',
-                        color: '#e7e9ea',
+                        color: 'text.primary',
                       }}
                     >
                       {notification.title}
@@ -376,13 +355,13 @@ export default function AdminNotificationsPage() {
                   <Typography
                     sx={{
                       fontSize: '0.813rem',
-                      color: '#71767b',
+                      color: 'text.secondary',
                       mb: 0.5,
                     }}
                   >
                     {notification.message}
                   </Typography>
-                  <Typography sx={{ fontSize: '0.75rem', color: '#71767b' }}>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                     {formatTime(notification.createdAt)}
                   </Typography>
                 </Box>
@@ -406,3 +385,6 @@ export default function AdminNotificationsPage() {
     </Box>
   );
 }
+
+
+

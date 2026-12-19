@@ -1,7 +1,6 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
-import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { NavigationItem } from './DashboardSidebar';
@@ -19,6 +18,7 @@ export default function MobileBottomNav({
   maxItems = 5,
 }: MobileBottomNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
 
   const isActive = (path: string) => {
     if (path === basePath) {
@@ -41,7 +41,7 @@ export default function MobileBottomNav({
         zIndex: 1000,
         bgcolor: 'rgba(0, 0, 0, 0.95)',
         backdropFilter: 'blur(12px)',
-        borderTop: '1px solid #2f3336',
+        borderTop: '1px solid rgba(0, 0, 0, 0.12)',
         justifyContent: 'space-around',
         alignItems: 'center',
         py: 0.5,
@@ -56,17 +56,8 @@ export default function MobileBottomNav({
         return (
           <Box
             key={item.path}
-            component={Link}
-            href={item.path}
-            aria-label={item.label}
-            aria-current={active ? 'page' : undefined}
+            onClick={() => router.push(item.path)}
             sx={{
-              textDecoration: 'none',
-              '&:focus-visible': {
-                outline: '2px solid #1d9bf0',
-                outlineOffset: '-2px',
-                borderRadius: '4px',
-              },
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -74,7 +65,7 @@ export default function MobileBottomNav({
               flex: 1,
               py: 1,
               cursor: 'pointer',
-              color: active ? '#e7e9ea' : '#71767b',
+              color: active ? 'text.primary' : 'text.secondary',
               transition: 'color 0.2s',
               '&:active': {
                 transform: 'scale(0.9)',

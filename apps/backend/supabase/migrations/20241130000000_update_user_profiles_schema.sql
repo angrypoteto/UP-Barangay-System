@@ -109,12 +109,10 @@ CREATE INDEX IF NOT EXISTS idx_household_members_user_id
 -- ============================================
 
 -- Drop old policies if they reference the old table name
--- Policies follow the table through a rename, so the originals from the initial
--- migration are still attached under their old names. Drop them by the names
--- they were actually created with, or they linger and duplicate the new set.
 DROP POLICY IF EXISTS "Users can view own family members" ON household_members;
-DROP POLICY IF EXISTS "Users can manage own family members" ON household_members;
-DROP POLICY IF EXISTS "Admins can view all family members" ON household_members;
+DROP POLICY IF EXISTS "Users can insert own family members" ON household_members;
+DROP POLICY IF EXISTS "Users can update own family members" ON household_members;
+DROP POLICY IF EXISTS "Users can delete own family members" ON household_members;
 
 -- Create new policies for household_members
 CREATE POLICY "Users can view own household members"
@@ -137,7 +135,13 @@ CREATE POLICY "Users can delete own household members"
 -- Admins and moderators can view all household members
 CREATE POLICY "Staff can view all household members"
   ON household_members FOR SELECT
-  USING (public.is_staff());
+  USING (
+    EXISTS (
+      SELECT 1 FROM user_profiles
+      WHERE user_profiles.id = auth.uid()
+      AND user_profiles.role IN ('administrator', 'moderator')
+    )
+  );
 
 -- ============================================
 -- ADD CONSTRAINTS

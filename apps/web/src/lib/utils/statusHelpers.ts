@@ -79,3 +79,42 @@ export function getPriorityLabel(priority: string): string {
       return priority;
   }
 }
+
+/**
+ * Concern status lives in the database as a display label
+ * ('Submitted' | 'Under Review' | 'Resolved') while the UI works in slugs
+ * ('open' | 'in_progress' | 'resolved').
+ *
+ * Both directions live here so the dashboards cannot drift apart -- admin,
+ * moderator, and profile each used to carry their own copy, and the profile
+ * page passed raw database values into getStatusColor(), which silently fell
+ * through to the default grey.
+ */
+export type ConcernStatusDb = 'Submitted' | 'Under Review' | 'Resolved';
+export type ConcernStatusUi = 'open' | 'in_progress' | 'resolved';
+
+export function dbStatusToUI(status: string): ConcernStatusUi {
+  switch (status) {
+    case 'Submitted':
+      return 'open';
+    case 'Under Review':
+      return 'in_progress';
+    case 'Resolved':
+      return 'resolved';
+    default:
+      return 'open';
+  }
+}
+
+export function uiStatusToDB(status: string): ConcernStatusDb {
+  switch (status) {
+    case 'open':
+      return 'Submitted';
+    case 'in_progress':
+      return 'Under Review';
+    case 'resolved':
+      return 'Resolved';
+    default:
+      return 'Submitted';
+  }
+}
