@@ -371,7 +371,7 @@ export default function ModeratorFlaggedPage() {
                     fontStyle: 'italic',
                   }}
                 >
-                  "{content.content}"
+                  &ldquo;{content.content}&rdquo;
                 </Typography>
               </Box>
 

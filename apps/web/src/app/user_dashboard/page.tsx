@@ -22,6 +22,7 @@ import BookmarkIcon from '@mui/icons-material/Bookmark';
 import IosShareIcon from '@mui/icons-material/IosShare';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import VerifiedIcon from '@mui/icons-material/Verified';
+import { formatNumber } from '@/lib/utils/formatters';
 
 // Mock posts data
 const initialPosts = [
@@ -137,11 +138,7 @@ const initialPosts = [
   },
 ];
 
-const formatNumber = (num: number): string => {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toString();
-};
+
 
 export default function UserDashboardPage() {
   const [posts, setPosts] = useState(initialPosts);

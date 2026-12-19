@@ -33,6 +33,7 @@ import FlagIcon from '@mui/icons-material/Flag';
 import DeleteIcon from '@mui/icons-material/Delete';
 import WarningIcon from '@mui/icons-material/Warning';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { formatNumber } from '@/lib/utils/formatters';
 
 interface Post {
   id: number;
@@ -189,15 +190,6 @@ const initialPosts: Post[] = [
   },
 ];
 
-const formatNumber = (num: number) => {
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(1) + 'M';
-  }
-  if (num >= 1000) {
-    return (num / 1000).toFixed(1) + 'K';
-  }
-  return num.toString();
-};
 
 const getPostTypeColor = (type: string) => {
   switch (type) {

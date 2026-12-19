@@ -33,6 +33,8 @@ import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import ImageIcon from '@mui/icons-material/Image';
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd';
 import { useRouter } from 'next/navigation';
+import { getStatusColor, getStatusLabel, getPriorityColor } from '@/lib/utils/statusHelpers';
+import { formatDate } from '@/lib/utils/formatters';
 
 // Mock concerns data
 const mockConcerns = [
@@ -161,68 +163,7 @@ const staffMembers = [
   'Staff Member 4',
 ];
 
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'open':
-      return '#2196F3';
-    case 'in_progress':
-      return '#FF9800';
-    case 'resolved':
-      return '#4CAF50';
-    case 'closed':
-      return '#71767b';
-    default:
-      return '#71767b';
-  }
-};
-
-const getStatusLabel = (status: string) => {
-  switch (status) {
-    case 'open':
-      return 'Open';
-    case 'in_progress':
-      return 'In Progress';
-    case 'resolved':
-      return 'Resolved';
-    case 'closed':
-      return 'Closed';
-    default:
-      return status;
-  }
-};
-
-const getPriorityColor = (priority: string) => {
-  switch (priority) {
-    case 'urgent':
-      return '#F44336';
-    case 'high':
-      return '#FF9800';
-    case 'medium':
-      return '#FFC107';
-    case 'low':
-      return '#4CAF50';
-    default:
-      return '#71767b';
-  }
-};
-
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffHours < 1) {
-    return 'Just now';
-  } else if (diffHours < 24) {
-    return `${diffHours}h ago`;
-  } else if (diffDays < 7) {
-    return `${diffDays}d ago`;
-  } else {
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  }
-};
+// Status/priority helpers and formatDate imported from shared utils
 
 export default function AdminConcernsPage() {
   const router = useRouter();
@@ -563,8 +504,8 @@ export default function AdminConcernsPage() {
                       sx={{
                         height: 24,
                         fontSize: '0.75rem',
-                        bgcolor: `${getStatusColor(concern.status)}20`,
-                        color: getStatusColor(concern.status),
+                        bgcolor: getStatusColor(concern.status).bg,
+                        color: getStatusColor(concern.status).text,
                         fontWeight: 600,
                       }}
                     />
@@ -574,8 +515,8 @@ export default function AdminConcernsPage() {
                       sx={{
                         height: 24,
                         fontSize: '0.75rem',
-                        bgcolor: `${getPriorityColor(concern.priority)}20`,
-                        color: getPriorityColor(concern.priority),
+                        bgcolor: getPriorityColor(concern.priority).bg,
+                        color: getPriorityColor(concern.priority).text,
                         fontWeight: 600,
                       }}
                     />

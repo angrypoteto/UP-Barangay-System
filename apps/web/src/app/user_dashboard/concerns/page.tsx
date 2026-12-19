@@ -17,6 +17,7 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import AddIcon from '@mui/icons-material/Add';
+import { getStatusColor, getStatusLabel, getPriorityColor, getPriorityLabel } from '@/lib/utils/statusHelpers';
 
 const concerns = [
   {
@@ -96,61 +97,7 @@ const concerns = [
   },
 ];
 
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'open':
-      return { bg: 'rgba(255, 152, 0, 0.15)', text: '#FF9800' };
-    case 'in_progress':
-      return { bg: 'rgba(33, 150, 243, 0.15)', text: '#2196F3' };
-    case 'resolved':
-      return { bg: 'rgba(76, 175, 80, 0.15)', text: '#4CAF50' };
-    default:
-      return { bg: 'rgba(158, 158, 158, 0.15)', text: '#9E9E9E' };
-  }
-};
-
-const getStatusLabel = (status: string) => {
-  switch (status) {
-    case 'open':
-      return 'Open';
-    case 'in_progress':
-      return 'In Progress';
-    case 'resolved':
-      return 'Resolved';
-    default:
-      return status;
-  }
-};
-
-const getPriorityColor = (priority: string) => {
-  switch (priority) {
-    case 'urgent':
-      return { bg: 'rgba(244, 67, 54, 0.15)', text: '#F44336' };
-    case 'high':
-      return { bg: 'rgba(255, 87, 34, 0.15)', text: '#FF5722' };
-    case 'medium':
-      return { bg: 'rgba(255, 193, 7, 0.15)', text: '#FFC107' };
-    case 'low':
-      return { bg: 'rgba(76, 175, 80, 0.15)', text: '#4CAF50' };
-    default:
-      return { bg: 'rgba(158, 158, 158, 0.15)', text: '#9E9E9E' };
-  }
-};
-
-const getPriorityLabel = (priority: string) => {
-  switch (priority) {
-    case 'urgent':
-      return 'Urgent';
-    case 'high':
-      return 'High';
-    case 'medium':
-      return 'Medium';
-    case 'low':
-      return 'Low';
-    default:
-      return priority;
-  }
-};
+// Status/priority helpers imported from shared utils
 
 export default function ConcernsPage() {
   const [activeTab, setActiveTab] = useState(0);

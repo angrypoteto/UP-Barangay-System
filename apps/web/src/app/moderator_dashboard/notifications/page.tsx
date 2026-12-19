@@ -260,7 +260,7 @@ export default function ModeratorNotificationsPage() {
             No notifications
           </Typography>
           <Typography sx={{ color: '#71767b', fontSize: '0.875rem' }}>
-            You're all caught up!
+            You&apos;re all caught up!
           </Typography>
         </Box>
       )}

@@ -34,6 +34,7 @@ import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import ReportIcon from '@mui/icons-material/Report';
 import BlockIcon from '@mui/icons-material/Block';
+import { formatNumber } from '@/lib/utils/formatters';
 
 // Mock posts data with admin controls
 const initialPosts = [
@@ -205,11 +206,7 @@ const initialPosts = [
   },
 ];
 
-const formatNumber = (num: number): string => {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toString();
-};
+
 
 const getPriorityColor = (priority: string) => {
   switch (priority) {
@@ -855,7 +852,7 @@ export default function AdminHomePage() {
         </DialogTitle>
         <DialogContent>
           <Typography sx={{ color: '#71767b', fontSize: '0.875rem' }}>
-            This can't be undone and it will be removed from the feed permanently.
+            This can&apos;t be undone and it will be removed from the feed permanently.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>

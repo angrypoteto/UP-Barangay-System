@@ -19,6 +19,8 @@ import FavoriteIcon from '@mui/icons-material/Favorite';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
 import LightbulbIcon from '@mui/icons-material/Lightbulb';
+import { formatNumber } from '@/lib/utils/formatters';
+import { getStatusColor } from '@/lib/utils/statusHelpers';
 
 // Mock user data
 const userData = {
@@ -112,24 +114,6 @@ const userSuggestions = [
   },
 ];
 
-const formatNumber = (num: number): string => {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toString();
-};
-
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'open':
-      return { bg: 'rgba(255, 152, 0, 0.15)', text: '#FF9800' };
-    case 'in_progress':
-      return { bg: 'rgba(33, 150, 243, 0.15)', text: '#2196F3' };
-    case 'resolved':
-      return { bg: 'rgba(76, 175, 80, 0.15)', text: '#4CAF50' };
-    default:
-      return { bg: 'rgba(158, 158, 158, 0.15)', text: '#9E9E9E' };
-  }
-};
 
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState(0);

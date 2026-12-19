@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Dependency advisories appear without any code changing, so also run weekly.
+  schedule:
+    - cron: '0 3 * * 1'
+
+jobs:
+  verify:
+    name: Type-check, lint, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Would have caught the deleted packages/shared before it reached a branch.
+      - name: Type-check
+        run: pnpm type-check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        run: pnpm build
+        env:
+          # Build-time placeholders; the app reads these at runtime in production.
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Gate on runtime dependencies only: the critical 'tar' advisory reaches
+      # the build toolchain, never the served app.
+      #
+      # Reported, not enforced. As of Sep 2026 the remaining 14 high advisories
+      # are all Next.js issues fixed only in 15.x, so a hard gate would be red
+      # from day one and teach everyone to ignore it. Flip continue-on-error to
+      # false once the Next 15 migration lands.
+      - name: Audit (production dependencies)
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level high
+
+      # No known exceptions here, so this one genuinely blocks.
+      - name: Audit (no critical advisories in production)
+        run: pnpm audit --prod --audit-level critical

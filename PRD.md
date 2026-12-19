@@ -1,10 +1,10 @@
 # Product Requirements Document: Barangay U.P. Campus
 
-**Version:** 2.2  
-**Date:** December 1, 2025  
+**Version:** 3.0  
+**Date:** March 26, 2026  
 **Status:** Active Development
 
-**Last Updated:** December 1, 2025 - User Dashboard implementation with Twitter/X style design: Home feed, Announcements, Concerns, Suggestions, Notifications, Profile pages
+**Last Updated:** March 26, 2026 - Updated to reflect actual codebase state: Admin Dashboard (10 sub-pages), Moderator Dashboard (7 sub-pages), Forgot Password, and News pages all completed as front-end UI with mock data. Full system audit performed.
 
 ## 1. Introduction
 
@@ -206,17 +206,48 @@ This project will be developed in weekly sprints with a front-end-first approach
   - Right sidebar with Activity Summary card and Account Information card
   - Sticky search bar
 
-### Week 3: Administrator Dashboard UI (Front-end)
-**Goal:** Build the core interface for the Administrator user using mock data.
+### Week 3: Administrator & Moderator Dashboard UI (Front-end) ✅ COMPLETED
+**Goal:** Build the core interface for the Administrator and Moderator users using mock data.
 
-**Status:** ⬜ Not Started
+**Status:** ✅ COMPLETED
 
 **Tasks:**
-- ⬜ Design and build the Administrator Dashboard layout with basic analytics widgets.
-- ⬜ Create the UI for managing announcements (create/edit form, list view).
-- ⬜ Build the interface for viewing and managing all resident concerns with filtering and sorting.
-- ⬜ Design UI for managing concern categories and templates.
-- ⬜ Create interface for viewing audit logs and adding admin notes to concerns.
+- ✅ Design and build the Administrator Dashboard layout with Twitter/X style dark theme.
+- ✅ Create the UI for managing announcements (create/edit form, list view).
+- ✅ Build the interface for viewing and managing all resident concerns with filtering and sorting.
+- ✅ Design UI for admin analytics and overview pages.
+- ✅ Create interface for viewing audit logs and adding admin notes to concerns.
+- ✅ Build admin user management page with statistics and filtering.
+- ✅ Create admin settings and password reset management pages.
+- ✅ Build Moderator Dashboard with content moderation features (flag/hide/delete).
+- ✅ Create moderator-specific pages: flagged content queue, concerns triage, suggestions review.
+
+**Completed Deliverables:**
+- **Admin Dashboard** (`/admin_dashboard/`) with 10 sub-pages:
+  - Home Feed (compose, pin/hide/delete/edit posts, admin controls)
+  - Overview (dashboard metrics)
+  - Analytics (statistics widgets)
+  - Announcements (CRUD management)
+  - Concerns (full management with filtering/sorting)
+  - Suggestions (review and responses)
+  - Users (user management with stats/filtering)
+  - Audit Logs (system action audit trail)
+  - Notifications (admin notification center)
+  - Settings (system configuration)
+  - Password Resets (user password reset management)
+
+- **Moderator Dashboard** (`/moderator_dashboard/`) with 7 sub-pages:
+  - Home Feed (content moderation, hide/flag/delete controls)
+  - Announcements (announcement review)
+  - Concerns (concern triage and status updates)
+  - Suggestions (suggestion moderation)
+  - Flagged Content (flagged content review queue)
+  - Notifications (moderator notifications)
+  - Settings (moderator preferences)
+
+- **Additional Pages:**
+  - Forgot Password (`/forgot-password/`) - password reset request form
+  - News (`/news/`) - public news/announcements page
 
 ### Week 4: Backend Setup & User Integration ✅ COMPLETED
 **Goal:** Connect the UI to a live backend and implement user authentication.
@@ -299,8 +330,11 @@ This project will be developed in weekly sprints with a front-end-first approach
 | Suggestions Page | ✅ Done | My Suggestions tab, upvote/downvote system, sticky search |
 | Notifications Page | ✅ Done | Filter tabs, read/unread states, notification types with icons |
 | Profile Page | ✅ Done | Twitter-style profile with activity tabs, stats, Account Info sidebar |
-| Admin Dashboard | ⬜ Pending | Not yet created |
-| Concern Submission Form | ⬜ Pending | Modal/page for submitting new concerns |
+| Admin Dashboard | ✅ Done | 10 sub-pages: Home, Overview, Analytics, Announcements, Concerns, Suggestions, Users, Audit Logs, Notifications, Settings, Password Resets |
+| Moderator Dashboard | ✅ Done | 7 sub-pages: Home, Announcements, Concerns, Suggestions, Flagged, Notifications, Settings |
+| Forgot Password Page | ✅ Done | Password reset request form |
+| News Page | ✅ Done | Public news/announcements |
+| Concern Submission Form | ⬜ Pending | Modal/page for submitting new concerns (backend integration needed) |
 
 ### Backend (`@barangay/backend`) ✅ COMPLETED
 
@@ -320,14 +354,15 @@ This project will be developed in weekly sprints with a front-end-first approach
 | F-02 | Announcements Hub | ✅ | ✅ | ⬜ |
 | F-03 | Concern Reporting System | ✅ | ✅ | ⬜ |
 | F-04 | Resident Dashboard & Status Tracking | ✅ | ✅ | ⬜ |
-| F-05 | Administrative Dashboard | ⬜ | ✅ | ⬜ |
+| F-05 | Administrative Dashboard | ✅ | ✅ | ⬜ |
 | F-06 | Concern Status Management | ✅ | ✅ | ⬜ |
 | F-07 | Community Idea Board | ✅ | ✅ | ⬜ |
 | F-08 | Email Notifications | ⬜ | ⬜ | ⬜ |
 | F-09 | Search & Filter Functionality | ✅ | ✅ | ⬜ |
 | F-10 | Concern Priority & Templates | ✅ | ✅ | ⬜ |
-| F-11 | Admin Analytics Dashboard | ⬜ | ⬜ | ⬜ |
-| F-12 | Admin Notes & Audit Trail | ⬜ | ✅ | ⬜ |
+| F-11 | Admin Analytics Dashboard | ✅ | ⬜ | ⬜ |
+| F-12 | Admin Notes & Audit Trail | ✅ | ✅ | ⬜ |
+| F-13 | Moderator Dashboard | ✅ | ✅ | ⬜ |
 
 **Legend:** ✅ Completed | ⬜ Pending | 🔄 In Progress
 
@@ -664,8 +699,11 @@ The project uses a Turborepo monorepo with the following structure:
 - ✅ Auth pages (login, register) with home navigation
 - ✅ Terms & Privacy page with professional legal content
 - ✅ FAQ and Contact pages with green theme
-- ⬜ Dashboard routes not yet created
+- ✅ All 3 dashboard routes created (user, admin, moderator) with full sub-pages
+- ✅ Forgot Password page created
+- ✅ News page created
 - ⬜ Edge Functions not yet created
+- ⬜ Backend integration not started (all pages use mock data)
 
 ## 6. System Rules & Data Management
 

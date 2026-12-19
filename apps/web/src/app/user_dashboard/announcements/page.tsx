@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import PushPinIcon from '@mui/icons-material/PushPin';
+import { formatNumber } from '@/lib/utils/formatters';
 
 const announcements = [
   {
@@ -76,11 +77,6 @@ const announcements = [
   },
 ];
 
-const formatNumber = (num: number): string => {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toString();
-};
 
 export default function AnnouncementsPage() {
   return (
