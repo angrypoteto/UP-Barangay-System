@@ -226,10 +226,9 @@ export default function RegisterPage() {
           .upload(filePath, uploadedFile, { upsert: true });
 
         if (!uploadError) {
-          const { data: urlData } = supabase.storage
-            .from('user-documents')
-            .getPublicUrl(filePath);
-          validIdUrl = urlData.publicUrl;
+          // The bucket is private (valid IDs are sensitive), so store the
+          // file's path; staff open it through a short-lived signed link.
+          validIdUrl = filePath;
         }
         // Non-fatal: continue registration even if upload fails
       }

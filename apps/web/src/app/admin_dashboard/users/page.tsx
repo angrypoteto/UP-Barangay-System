@@ -52,6 +52,20 @@ interface UserItem {
   lastActive: string;
   concernsCount: number;
   suggestionsCount: number;
+  /** Path of the uploaded valid ID inside the private `user-documents` bucket. */
+  validIdPath: string | null;
+}
+
+/**
+ * user_profiles.valid_id_url holds the file's path in the private
+ * `user-documents` bucket (e.g. "valid-ids/<user id>.jpg"). Older rows may
+ * hold a full public URL instead; take the path from the end of it.
+ */
+function toValidIdPath(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const marker = '/user-documents/';
+  const at = value.indexOf(marker);
+  return at >= 0 ? value.slice(at + marker.length) : value;
 }
 
 
@@ -113,6 +127,7 @@ export default function AdminUsersPage() {
         lastActive: u.updated_at,
         concernsCount: u.concerns?.[0]?.count || 0,
         suggestionsCount: u.suggestions?.[0]?.count || 0,
+        validIdPath: toValidIdPath(u.valid_id_url),
       }));
       setUsers(mapped);
       if (count !== null) setTotalUsers(count);
@@ -518,6 +533,31 @@ export default function AdminUsersPage() {
           <PersonIcon sx={{ mr: 1.5, fontSize: 20 }} />
           View Profile
         </MenuItem>
+        {selectedUser?.validIdPath && (
+          <MenuItem
+            onClick={async () => {
+              const path = selectedUser.validIdPath!;
+              handleMenuClose();
+              // Open the tab now (inside the click) so pop-up blockers allow it,
+              // then point it at a short-lived signed link to the private file.
+              const tab = window.open('', '_blank');
+              const { data, error } = await supabase.storage
+                .from('user-documents')
+                .createSignedUrl(path, 60 * 5);
+              if (error || !data?.signedUrl) {
+                tab?.close();
+                setSnackbar({ open: true, message: 'Could not open the valid ID.', severity: 'error' });
+                return;
+              }
+              if (tab) tab.location.href = data.signedUrl;
+              else window.location.href = data.signedUrl;
+            }}
+            sx={{ color: 'text.primary', '&:hover': { bgcolor: 'action.hover' } }}
+          >
+            <VerifiedIcon sx={{ mr: 1.5, fontSize: 20 }} />
+            View Valid ID
+          </MenuItem>
+        )}
         {!selectedUser?.is_verified && (
           <MenuItem
             onClick={() => setVerifyDialogOpen(true)}
